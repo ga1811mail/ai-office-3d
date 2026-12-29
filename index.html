@@ -1,0 +1,1550 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Three.js 3D AI 辦公室（8人跨領域動物團隊完整版）</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0b1120;
+      color: #f8fafc;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.86);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.55);
+    }
+    .floating-window {
+      position: fixed;
+      z-index: 20;
+      resize: both;
+      overflow: auto;
+      min-width: 280px;
+      min-height: 150px;
+      max-width: 96vw;
+      max-height: 85vh;
+    }
+    .drag-handle {
+      cursor: grab;
+      user-select: none;
+    }
+    .drag-handle:active {
+      cursor: grabbing;
+    }
+    /* 美化捲軸 */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); }
+    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.6); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.85); }
+  </style>
+</head>
+<body>
+
+  <!-- 3D 渲染容器 -->
+  <div id="canvas-container"></div>
+
+  <!-- 頂部標題與 API 設定列 -->
+  <header class="fixed top-3 left-3 right-3 z-30 flex items-center justify-between gap-2 pointer-events-none">
+    <div class="glass-panel pointer-events-auto rounded-2xl px-4 py-2.5 flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-lg">
+        🏢
+      </div>
+      <div>
+        <h1 class="text-sm sm:text-base font-bold tracking-tight text-slate-100 leading-tight">
+          AI 代理 3D 辦公室（8人跨領域版）
+        </h1>
+        <p class="text-[11px] text-slate-400">
+          Leader：Scout 🦊（中文 PPT＋文字＋語音匯報）｜後排 6 人 ＋ 右側 2 人
+        </p>
+      </div>
+    </div>
+
+    <div class="pointer-events-auto flex items-center gap-2">
+      <span id="api-status-badge"
+        class="hidden sm:inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium bg-amber-500/15 text-amber-300 border border-amber-400/30 glass-panel">
+        <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+        尚未設定 API
+      </span>
+      <button id="open-api-modal-btn" type="button"
+        class="glass-panel rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-100 hover:bg-slate-800/90 transition cursor-pointer flex items-center gap-1.5">
+        <span>⚙️</span>
+        <span>API 設定</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Toast 通知 -->
+  <div id="toast"
+    class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-50 rounded-xl bg-slate-900/95 border border-emerald-400/40 px-4 py-2 text-xs sm:text-sm font-medium text-emerald-200 shadow-2xl pointer-events-none">
+  </div>
+
+  <!-- 左下可拖曳與縮放視窗：8 位專才選擇與任務輸入 -->
+  <section id="left-window" class="glass-panel floating-window rounded-2xl p-3 flex flex-col gap-2.5"
+    style="left: 12px; bottom: 12px; width: 440px;">
+    <div id="left-drag-handle" class="drag-handle flex items-center justify-between gap-2 pb-1.5 border-b border-slate-700/60">
+      <div class="flex items-center gap-1.5 min-w-0">
+        <span class="text-slate-400 text-xs">⋮⋮</span>
+        <span id="selected-agent-label" class="text-xs font-bold text-emerald-300 truncate">已選 1 人：Scout 🦊</span>
+      </div>
+      <div class="flex items-center gap-1 shrink-0">
+        <button id="select-all-btn" type="button"
+          class="rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600/60 px-2 py-0.5 text-[11px] text-slate-200 cursor-pointer">
+          全選
+        </button>
+        <button id="clear-select-btn" type="button"
+          class="rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600/60 px-2 py-0.5 text-[11px] text-slate-200 cursor-pointer">
+          清除
+        </button>
+      </div>
+    </div>
+
+    <!-- 8 位動物專才按鈕（4 × 2） -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+      <button data-agent="scout" type="button"
+        class="agent-btn relative rounded-xl px-2 py-1.5 text-left border border-amber-400/40 bg-amber-500/15 hover:bg-amber-500/25 transition cursor-pointer">
+        <span class="check-badge hidden absolute top-1 right-1 text-[10px] text-emerald-300 font-bold">✓</span>
+        <div class="text-xs font-bold text-amber-200">🦊 Scout</div>
+        <div class="text-[10px] text-slate-300 truncate">Leader 總結匯報</div>
+      </button>
+
+      <button data-agent="atlas" type="button"
+        class="agent-btn relative rounded-xl px-2 py-1.5 text-left border border-violet-400/35 bg-violet-500/10 hover:bg-violet-500/20 transition cursor-pointer">
+        <span class="check-badge hidden absolute top-1 right-1 text-[10px] text-emerald-300 font-bold">✓</span>
+        <div class="text-xs font-bold text-violet-200">🦉 Atlas</div>
+        <div class="text-[10px] text-slate-300 truncate">市場趨勢＋競品</div>
+      </button>
+
+      <button data-agent="nova" type="button"
+        class="agent-btn relative rounded-xl px-2 py-1.5 text-left border border-rose-400/35 bg-rose-500/10 hover:bg-rose-500/20 transition cursor-pointer">
+        <span class="check-badge hidden absolute top-1 right-1 text-[10px] text-emerald-300 font-bold">✓</span>
+        <div class="text-xs font-bold text-rose-200">🐱 Nova</div>
+        <div class="text-[10px] text-slate-300 truncate">產品設計體驗</div>
+      </button>
+
+      <button data-agent="gear" type="button"
+        class="agent-btn relative rounded-xl px-2 py-1.5 text-left border border-orange-400/35 bg-orange-500/10 hover:bg-orange-500/20 transition cursor-pointer">
+        <span class="check-badge hidden absolute top-1 right-1 text-[10px] text-emerald-300 font-bold">✓</span>
+        <div class="text-xs font-bold text-orange-200">🦫 Gear</div>
+        <div class="text-[10px] text-slate-300 truncate">硬件與結構設計</div>
+      </button>
+
+      <button data-agent="forge" type="button"
+        class="agent-btn relative rounded-xl px-2 py-1.5 text-left border border-emerald-400/35 bg-emerald-500/10 hover:bg-emerald-500/20 transition cursor-pointer">
+        <span class="check-badge hidden absolute top-1 right-1 text-[10px] text-emerald-300 font-bold">✓</span>
+        <div class="text-xs font-bold text-emerald-200">🐻 Forge</div>
+        <div class="text-[10px] text-slate-300 truncate">落地製作供應鏈</div>
+      </button>
+
+      <button data-agent="milo" type="button"
+        class="agent-btn relative rounded-xl px-2 py-1.5 text-left border border-sky-400/35 bg-sky-500/10 hover:bg-sky-500/20 transition cursor-pointer">
+        <span class="check-badge hidden absolute top-1 right-1 text-[10px] text-emerald-300 font-bold">✓</span>
+        <div class="text-xs font-bold text-sky-200">🐧 Milo</div>
+        <div class="text-[10px] text-slate-300 truncate">商業定價變現</div>
+      </button>
+
+      <button data-agent="cleo" type="button"
+        class="agent-btn relative rounded-xl px-2 py-1.5 text-left border border-yellow-400/35 bg-yellow-500/10 hover:bg-yellow-500/20 transition cursor-pointer">
+        <span class="check-badge hidden absolute top-1 right-1 text-[10px] text-emerald-300 font-bold">✓</span>
+        <div class="text-xs font-bold text-yellow-200">🐶 Cleo</div>
+        <div class="text-[10px] text-slate-300 truncate">對外溝通審核</div>
+      </button>
+
+      <button data-agent="deck" type="button"
+        class="agent-btn relative rounded-xl px-2 py-1.5 text-left border border-teal-400/35 bg-teal-500/10 hover:bg-teal-500/20 transition cursor-pointer">
+        <span class="check-badge hidden absolute top-1 right-1 text-[10px] text-emerald-300 font-bold">✓</span>
+        <div class="text-xs font-bold text-teal-200">🦚 Deck</div>
+        <div class="text-[10px] text-slate-300 truncate">PPT 簡報推廣</div>
+      </button>
+    </div>
+
+    <!-- 討論議題輸入框（自動儲存） -->
+    <textarea id="task-input" rows="2"
+      placeholder="輸入討論議題（系統會自動儲存，下次打開保留）..."
+      class="w-full rounded-xl bg-slate-900/90 border border-slate-700/80 px-3 py-2 text-xs sm:text-sm text-slate-100 placeholder-slate-500 resize-none focus:outline-none focus:border-emerald-400"></textarea>
+
+    <!-- 執行控制列 -->
+    <div class="flex items-center gap-1.5">
+      <button id="run-selected-btn" type="button"
+        class="flex-1 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-slate-950 font-bold text-xs py-2 px-3 transition cursor-pointer">
+        開始討論
+      </button>
+      <button id="run-all-btn" type="button"
+        class="rounded-xl bg-slate-800 hover:bg-slate-700 border border-emerald-400/40 text-emerald-300 font-semibold text-xs py-2 px-3 transition cursor-pointer whitespace-nowrap">
+        Run All 8
+      </button>
+      <button id="pause-btn" type="button" disabled
+        class="hidden rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-semibold text-xs py-2 px-2.5 transition cursor-pointer">
+        暫停
+      </button>
+      <button id="stop-btn" type="button" disabled
+        class="hidden rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-semibold text-xs py-2 px-2.5 transition cursor-pointer">
+        停止
+      </button>
+    </div>
+  </section>
+
+  <!-- 右下可拖曳與縮放視窗：即時進度條、時計、串流輸出與語音匯報 -->
+  <section id="right-window" class="glass-panel floating-window rounded-2xl p-3 flex flex-col gap-2"
+    style="right: 12px; bottom: 12px; width: 490px; height: 265px;">
+    <div id="right-drag-handle" class="drag-handle flex items-center justify-between gap-2 pb-1.5 border-b border-slate-700/60">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="text-slate-400 text-xs">⋮⋮</span>
+        <span id="run-status-dot" class="w-2 h-2 rounded-full bg-slate-500 shrink-0"></span>
+        <span id="run-status-text" class="text-xs font-semibold text-slate-200 truncate">待命中</span>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <span id="run-timer" class="text-[11px] font-mono text-emerald-300 bg-slate-900/90 border border-slate-700/80 px-2 py-0.5 rounded-lg">00:00</span>
+        <button id="speak-report-btn" type="button"
+          class="rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 px-2 py-0.5 text-[11px] font-semibold cursor-pointer">
+          🔊 語音匯報
+        </button>
+        <button id="open-ppt-btn" type="button"
+          class="rounded-lg bg-teal-500/20 hover:bg-teal-500/30 border border-teal-400/40 text-teal-200 px-2 py-0.5 text-[11px] font-semibold cursor-pointer">
+          📊 精美 PPT
+        </button>
+        <button id="copy-output-btn" type="button"
+          class="rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600/60 px-2 py-0.5 text-[11px] text-slate-200 cursor-pointer">
+          複製
+        </button>
+      </div>
+    </div>
+
+    <!-- 動態進度條 -->
+    <div class="w-full h-1.5 bg-slate-800/90 rounded-full overflow-hidden shrink-0">
+      <div id="run-progress-bar" class="h-full w-0 bg-gradient-to-r from-emerald-400 via-cyan-400 to-amber-400 transition-all duration-300"></div>
+    </div>
+
+    <!-- 串流文字輸出區 -->
+    <div id="output-content"
+      class="flex-1 overflow-y-auto rounded-xl bg-slate-950/75 border border-slate-800/90 p-2.5 text-xs leading-relaxed text-slate-100 whitespace-pre-wrap break-words font-sans">準備就緒。請先確認右上角「API 設定」，再選擇專才並按下「開始討論」或「Run All 8」。討論完畢後，Leader Scout 🦊 會自動以繁體中文呈交「文字總結 ＋ PPT 簡報大綱 ＋ 廣東話語音講稿」。</div>
+
+    <!-- CEO 討論中途插話 -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <input id="ceo-comment-input" type="text"
+        placeholder="CEO 補充指令（按「加入」即會融入下一位專才與 Leader 匯報）..."
+        class="flex-1 rounded-xl bg-slate-900/90 border border-slate-700/80 px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-400" />
+      <button id="send-comment-btn" type="button"
+        class="rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs px-3 py-1.5 cursor-pointer whitespace-nowrap">
+        加入
+      </button>
+    </div>
+  </section>
+
+  <!-- API 設定視窗 -->
+  <div id="api-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+    <div class="glass-panel rounded-2xl w-full max-w-md p-5 space-y-4 border border-slate-600/50">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold text-slate-100">⚙️ API 模型與金鑰設定</h2>
+        <button id="close-api-modal-btn" type="button" class="text-slate-400 hover:text-slate-200 text-lg cursor-pointer">✕</button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label for="provider-select" class="block text-xs font-medium text-slate-300 mb-1">API 供應商 / 模型</label>
+          <select id="provider-select"
+            class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-400">
+            <option value="gemini">Google Gemini (gemini-2.5-flash)</option>
+            <option value="deepseek-chat">DeepSeek Chat (deepseek-chat)</option>
+            <option value="deepseek-reasoner">DeepSeek Reasoner (deepseek-reasoner)</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="api-key-input" class="block text-xs font-medium text-slate-300 mb-1">API Key（預設自動記住於本機瀏覽器）</label>
+          <div class="flex gap-2">
+            <input id="api-key-input" type="password" placeholder="貼上你的 Gemini 或 DeepSeek API Key..."
+              class="flex-1 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-400" />
+            <button id="toggle-key-vis-btn" type="button"
+              class="rounded-xl bg-slate-800 border border-slate-700 px-3 text-xs text-slate-200 hover:bg-slate-700 cursor-pointer">
+              顯示
+            </button>
+          </div>
+        </div>
+
+        <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+          <input id="remember-key-checkbox" type="checkbox" checked class="rounded border-slate-600 text-emerald-500 focus:ring-emerald-400" />
+          <span>自動記住 API 設定於本機瀏覽器 (localStorage)</span>
+        </label>
+      </div>
+
+      <div class="flex items-center justify-between pt-2 border-t border-slate-700/60">
+        <button id="clear-key-btn" type="button"
+          class="rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-300 text-xs font-semibold px-3 py-2 cursor-pointer">
+          清除金鑰
+        </button>
+        <div class="flex gap-2">
+          <button id="cancel-api-modal-btn" type="button"
+            class="rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold px-4 py-2 cursor-pointer">
+            取消
+          </button>
+          <button id="save-api-modal-btn" type="button"
+            class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold px-4 py-2 cursor-pointer">
+            套用並關閉
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 精美 PPT 簡報放映（Present）全螢幕視窗 -->
+  <div id="ppt-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 backdrop-blur-md p-4 sm:p-8">
+    <div class="relative w-full max-w-4xl aspect-[16/9] rounded-3xl overflow-hidden shadow-2xl border border-slate-600/50 bg-gradient-to-br from-slate-900 via-slate-800 to-slate-950 flex flex-col">
+      <!-- 頂部裝飾光條與關閉按鈕 -->
+      <div class="h-1.5 w-full bg-gradient-to-r from-amber-400 via-emerald-400 to-cyan-400 shrink-0"></div>
+      <div class="flex items-center justify-between px-6 py-4 border-b border-slate-700/50 shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">📊</span>
+          <span id="ppt-deck-title" class="text-xs sm:text-sm font-bold text-amber-300 tracking-wide uppercase">AI 團隊簡報匯報</span>
+        </div>
+        <div class="flex items-center gap-3">
+          <span id="ppt-slide-counter" class="text-xs font-mono text-slate-400">1 / 1</span>
+          <button id="close-ppt-btn" type="button"
+            class="rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600/60 text-slate-200 px-3 py-1 text-xs font-semibold cursor-pointer">
+            ✕ 關閉
+          </button>
+        </div>
+      </div>
+
+      <!-- 投影片主內容區 -->
+      <div class="flex-1 flex flex-col justify-center px-8 sm:px-14 py-6 overflow-y-auto">
+        <div id="ppt-slide-badge" class="inline-flex w-fit items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-semibold px-3 py-1 mb-4">
+          Slide 1
+        </div>
+        <h2 id="ppt-slide-title" class="text-2xl sm:text-4xl font-extrabold text-white leading-tight mb-5">
+          簡報標題
+        </h2>
+        <div id="ppt-slide-body" class="space-y-3 text-sm sm:text-lg text-slate-200 leading-relaxed whitespace-pre-wrap">
+          內容載入中...
+        </div>
+      </div>
+
+      <!-- 底部翻頁控制與進度條 -->
+      <div class="px-6 py-4 border-t border-slate-700/50 bg-slate-950/60 flex items-center justify-between gap-4 shrink-0">
+        <button id="ppt-prev-btn" type="button"
+          class="rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600/60 text-slate-200 px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer">
+          ← 上一頁
+        </button>
+        <div class="flex-1 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+          <div id="ppt-progress-bar" class="h-full bg-gradient-to-r from-emerald-400 to-amber-400 transition-all duration-300" style="width: 20%;"></div>
+        </div>
+        <button id="ppt-next-btn" type="button"
+          class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-4 py-2 text-xs sm:text-sm font-bold cursor-pointer">
+          下一頁 →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // 1. 團隊定義（8 人跨領域動物團隊，生動貼地廣東話、免專業名詞）
+    // =========================================================
+    const AGENTS = {
+      scout: {
+        id: 'scout',
+        name: 'Scout',
+        emoji: '🦊',
+        animal: 'fox',
+        role: 'Leader 總結匯報',
+        furColor: 0xf97316,
+        snoutColor: 0xfef3c7,
+        colorHex: 0xfbbf24,
+        colorCss: '#fbbf24',
+        deskPos: { x: -4.8, z: -2.8 },
+        idlePos: { x: 8.2, z: -1.6 },
+        systemPrompt: `你係「Scout 🦊」（狐狸），成個 8 人動物團隊嘅 Leader（阿頭），企喺辦公室正中間直接向 CEO 匯報。
+【說話風格（極重要）】
+- 必須全部用**生動、貼地、有畫面感嘅香港廣東話**講嘢，好似同老細喺茶餐廳傾偈咁自然有趣。
+- **嚴禁使用生硬專業名詞**（例如：絕對唔好講 MVP、Value Proposition、KPI、ROI、痛點、閉環、賦能、漏斗、商業模式等），請改用白話講（例如：「第一版試水溫」、「點樣令客覺得抵買」、「點樣賺返錢」）。
+- 市場趨勢已交由 Atlas 🦉 負責。你嘅任務係整合大家嘅意見，向 CEO 呈交以下 3 個部分：
+1. 【白話總結】：用最有趣易明嘅方式講出大家有咩共識、有咩要小心、同埋聽日就可以做嘅第一步。
+2. 【6 頁簡單 PPT 大綱】：每頁一個搶眼標題＋兩三句人話重點。
+3. 【60 秒生動廣東話語音講稿】：好似真人企喺老細面前演講咁生動、有停頓有感情，適合直接讀出。`
+      },
+      atlas: {
+        id: 'atlas',
+        name: 'Atlas',
+        emoji: '🦉',
+        animal: 'owl',
+        role: '市場趨勢＋競品',
+        furColor: 0x8b5cf6,
+        snoutColor: 0xe2e8f0,
+        colorHex: 0xa78bfa,
+        colorCss: '#a78bfa',
+        deskPos: { x: -1.6, z: -2.8 },
+        idlePos: { x: 8.2, z: 0.4 },
+        systemPrompt: `你係「Atlas 🦉」（貓頭鷹），負責睇清楚「出面流行緊啲乜」同「隔離檔口點做」。
+【說話風格】全部用**生動有趣、貼地嘅香港廣東話**，**唔好用專業名詞**（唔准講 MVP、競品分析、差異化、痛點、受眾等）。
+請用聊天口吻同 CEO 分享：
+1. 而家嘅人最鍾意啲乜、最煩啲乜。
+2. 出面已經有咩相似嘢，佢哋邊度做得好、邊度仲可以俾我哋搶到客。`
+      },
+      nova: {
+        id: 'nova',
+        name: 'Nova',
+        emoji: '🐱',
+        animal: 'cat',
+        role: '產品設計體驗',
+        furColor: 0xf472b6,
+        snoutColor: 0xfce7f3,
+        colorHex: 0xfb7185,
+        colorCss: '#fb7185',
+        deskPos: { x: 1.6, z: -2.8 },
+        idlePos: { x: 9.6, z: -1.6 },
+        systemPrompt: `你係「Nova 🐱」（貓），最講究好唔好用、靚唔靚仔、會唔會令人開心嘅設計師。
+【說話風格】全部用**生動活潑嘅香港廣東話**，**唔好用專業名詞**（唔准講 UX、UI、體驗流程、價值主張等）。
+請講出 2–3 個令客人一用就「哇！正喎！」嘅具體細節同小驚喜。`
+      },
+      gear: {
+        id: 'gear',
+        name: 'Gear',
+        emoji: '🦫',
+        animal: 'beaver',
+        role: '硬件與結構設計',
+        furColor: 0xb45309,
+        snoutColor: 0xfde68a,
+        colorHex: 0xfb923c,
+        colorCss: '#fb923c',
+        deskPos: { x: 4.8, z: -2.8 },
+        idlePos: { x: 9.6, z: 0.4 },
+        systemPrompt: `你係「Gear 🦫」（海狸），動手能力超強嘅整嘢專才。
+【說話風格】全部用**生動貼地嘅香港廣東話**，**唔好用專業名詞**（唔准講結構公差、BOM、硬體架構、跨裝置載體等）。
+請用簡單白話講：呢樣嘢如果要整出嚟，手頭摸到、睇到、用到嘅感覺應該點設計先夠順手同襟用。`
+      },
+      forge: {
+        id: 'forge',
+        name: 'Forge',
+        emoji: '🐻',
+        animal: 'bear',
+        role: '落地製作供應鏈',
+        furColor: 0x92400e,
+        snoutColor: 0xfde68a,
+        colorHex: 0x34d399,
+        colorCss: '#34d399',
+        deskPos: { x: -4.8, z: 1.6 },
+        idlePos: { x: 8.2, z: 2.4 },
+        systemPrompt: `你係「Forge 🐻」（熊），成隊最穩陣、專幫大家將諗法變成現實嘅實戰派。
+【說話風格】全部用**生動貼地嘅香港廣東話**，**嚴禁講 MVP、技術棧、供應鏈閉環、SOP 等專業名詞**。
+請用最簡單直接嘅講法話俾 CEO 聽：第一步點樣「快手整件簡單版試水溫」、大概要準備啲乜，同埋邊度最容易「中伏」要避開。`
+      },
+      milo: {
+        id: 'milo',
+        name: 'Milo',
+        emoji: '🐧',
+        animal: 'penguin',
+        role: '商業定價變現',
+        furColor: 0x1e293b,
+        snoutColor: 0xf8fafc,
+        colorHex: 0x38bdf8,
+        colorCss: '#38bdf8',
+        deskPos: { x: -1.6, z: 1.6 },
+        idlePos: { x: 9.6, z: 2.4 },
+        systemPrompt: `你係「Milo 🐧」（企鵝），最識計數、最精明嘅賺錢顧問。
+【說話風格】全部用**生動貼地嘅香港廣東話**，**唔好用商業模式、ROI、變現漏斗、LTV 等專業名詞**。
+請直接講：大概幾錢成本、賣幾錢先夠吸引又搵到食、點樣令人願意掏荷包同埋返轉頭再幫襯。`
+      },
+      cleo: {
+        id: 'cleo',
+        name: 'Cleo',
+        emoji: '🐶',
+        animal: 'shiba',
+        role: '對外溝通審核',
+        furColor: 0xf59e0b,
+        snoutColor: 0xfef3c7,
+        colorHex: 0xfacc15,
+        colorCss: '#facc15',
+        deskPos: { x: 1.6, z: 1.6 },
+        idlePos: { x: 8.2, z: 4.2 },
+        systemPrompt: `你係「Cleo 🐶」（柴犬），細心又醒目嘅對外講嘢同避險小助手。
+【說話風格】全部用**生動親切嘅香港廣東話**，**唔好用合規風險、法務審查等生硬名詞**。
+請提醒 CEO 兩三件「唔小心可能會蝕底或者俾人鬧」嘅事，並寫一句夠吸引又得體嘅宣傳金句。`
+      },
+      deck: {
+        id: 'deck',
+        name: 'Deck',
+        emoji: '🦚',
+        animal: 'peacock',
+        role: 'PPT 簡報推廣',
+        furColor: 0x0d9488,
+        snoutColor: 0x99f6e4,
+        colorHex: 0x2dd4bf,
+        colorCss: '#2dd4bf',
+        deskPos: { x: 4.8, z: 1.6 },
+        idlePos: { x: 9.6, z: 4.2 },
+        systemPrompt: `你係「Deck 🦚」（孔雀），成隊最識做騷、最識整靚簡報同宣傳嘅推銷高手。
+【說話風格】全部用**生動有趣、夠盞鬼嘅香港廣東話**，**唔好用專業名詞**。
+請幫大家諗一個「一聽就記得」嘅響亮口號、簡報要用咩搶眼風格，同埋點樣可以令啲人忍唔住幫手 share。`
+      }
+    };
+
+    const AGENT_ORDER = ['atlas', 'nova', 'gear', 'forge', 'milo', 'cleo', 'deck', 'scout'];
+
+    // =========================================================
+    // 2. 狀態與 DOM
+    // =========================================================
+    const state = {
+      selectedAgentIds: ['atlas', 'nova', 'scout'],
+      activeQueue: [],
+      provider: 'gemini',
+      apiKey: '',
+      isRunning: false,
+      isPaused: false,
+      abortController: null,
+      ceoComments: [],
+      lastLeaderReport: ''
+    };
+
+    const el = {
+      container: document.getElementById('canvas-container'),
+      apiStatusBadge: document.getElementById('api-status-badge'),
+      openApiModalBtn: document.getElementById('open-api-modal-btn'),
+      apiModal: document.getElementById('api-modal'),
+      closeApiModalBtn: document.getElementById('close-api-modal-btn'),
+      cancelApiModalBtn: document.getElementById('cancel-api-modal-btn'),
+      saveApiModalBtn: document.getElementById('save-api-modal-btn'),
+      clearKeyBtn: document.getElementById('clear-key-btn'),
+      providerSelect: document.getElementById('provider-select'),
+      apiKeyInput: document.getElementById('api-key-input'),
+      toggleKeyVisBtn: document.getElementById('toggle-key-vis-btn'),
+      rememberKeyCheckbox: document.getElementById('remember-key-checkbox'),
+      selectedAgentLabel: document.getElementById('selected-agent-label'),
+      selectAllBtn: document.getElementById('select-all-btn'),
+      clearSelectBtn: document.getElementById('clear-select-btn'),
+      taskInput: document.getElementById('task-input'),
+      runSelectedBtn: document.getElementById('run-selected-btn'),
+      runAllBtn: document.getElementById('run-all-btn'),
+      pauseBtn: document.getElementById('pause-btn'),
+      stopBtn: document.getElementById('stop-btn'),
+      runStatusDot: document.getElementById('run-status-dot'),
+      runStatusText: document.getElementById('run-status-text'),
+      runTimer: document.getElementById('run-timer'),
+      runProgressBar: document.getElementById('run-progress-bar'),
+      outputContent: document.getElementById('output-content'),
+      speakReportBtn: document.getElementById('speak-report-btn'),
+      openPptBtn: document.getElementById('open-ppt-btn'),
+      pptModal: document.getElementById('ppt-modal'),
+      closePptBtn: document.getElementById('close-ppt-btn'),
+      pptDeckTitle: document.getElementById('ppt-deck-title'),
+      pptSlideCounter: document.getElementById('ppt-slide-counter'),
+      pptSlideBadge: document.getElementById('ppt-slide-badge'),
+      pptSlideTitle: document.getElementById('ppt-slide-title'),
+      pptSlideBody: document.getElementById('ppt-slide-body'),
+      pptPrevBtn: document.getElementById('ppt-prev-btn'),
+      pptNextBtn: document.getElementById('ppt-next-btn'),
+      pptProgressBar: document.getElementById('ppt-progress-bar'),
+      copyOutputBtn: document.getElementById('copy-output-btn'),
+      ceoCommentInput: document.getElementById('ceo-comment-input'),
+      sendCommentBtn: document.getElementById('send-comment-btn'),
+      toast: document.getElementById('toast')
+    };
+
+    function showToast(msg) {
+      el.toast.textContent = msg;
+      el.toast.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.toast.classList.add('hidden'), 2600);
+    }
+
+    // =========================================================
+    // 3. 自動儲存 API 設定與討論議題 (localStorage)
+    // =========================================================
+    const STORAGE_KEY_API = 'ai_office_api_config_v1';
+    const STORAGE_KEY_TASK = 'ai_office_last_task_v1';
+
+    function updateApiBadge() {
+      if (state.apiKey) {
+        el.apiStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span>已就緒：${state.provider}`;
+        el.apiStatusBadge.className = 'hidden sm:inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 glass-panel';
+      } else {
+        el.apiStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span>尚未設定 API`;
+        el.apiStatusBadge.className = 'hidden sm:inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium bg-amber-500/15 text-amber-300 border border-amber-400/30 glass-panel';
+      }
+    }
+
+    function loadSavedSettings() {
+      try {
+        const savedApi = localStorage.getItem(STORAGE_KEY_API);
+        if (savedApi) {
+          const parsed = JSON.parse(savedApi);
+          if (parsed.provider) state.provider = parsed.provider;
+          if (parsed.apiKey) state.apiKey = parsed.apiKey;
+        }
+        const savedTask = localStorage.getItem(STORAGE_KEY_TASK);
+        if (savedTask) el.taskInput.value = savedTask;
+      } catch (e) {}
+      el.providerSelect.value = state.provider;
+      el.apiKeyInput.value = state.apiKey;
+      updateApiBadge();
+    }
+
+    el.taskInput.addEventListener('input', () => {
+      try { localStorage.setItem(STORAGE_KEY_TASK, el.taskInput.value); } catch (e) {}
+    });
+
+    function openApiModal() {
+      el.providerSelect.value = state.provider;
+      el.apiKeyInput.value = state.apiKey;
+      el.apiModal.classList.remove('hidden');
+    }
+    function closeApiModal() { el.apiModal.classList.add('hidden'); }
+
+    el.openApiModalBtn.addEventListener('click', openApiModal);
+    el.closeApiModalBtn.addEventListener('click', closeApiModal);
+    el.cancelApiModalBtn.addEventListener('click', closeApiModal);
+    el.toggleKeyVisBtn.addEventListener('click', () => {
+      const isPwd = el.apiKeyInput.type === 'password';
+      el.apiKeyInput.type = isPwd ? 'text' : 'password';
+      el.toggleKeyVisBtn.textContent = isPwd ? '隱藏' : '顯示';
+    });
+    el.saveApiModalBtn.addEventListener('click', () => {
+      state.provider = el.providerSelect.value;
+      state.apiKey = el.apiKeyInput.value.trim();
+      if (el.rememberKeyCheckbox.checked) {
+        try {
+          localStorage.setItem(STORAGE_KEY_API, JSON.stringify({ provider: state.provider, apiKey: state.apiKey }));
+        } catch (e) {}
+      } else {
+        try { localStorage.removeItem(STORAGE_KEY_API); } catch (e) {}
+      }
+      updateApiBadge();
+      closeApiModal();
+      showToast(state.apiKey ? 'API 設定已儲存並就緒' : '已清除金鑰');
+    });
+    el.clearKeyBtn.addEventListener('click', () => {
+      state.apiKey = '';
+      el.apiKeyInput.value = '';
+      try { localStorage.removeItem(STORAGE_KEY_API); } catch (e) {}
+      updateApiBadge();
+      showToast('已清除本機儲存的 API Key');
+    });
+
+    // =========================================================
+    // 4. 視窗拖曳功能 (不干擾 3D 旋轉)
+    // =========================================================
+    function makeDraggable(winEl, handleEl) {
+      let dragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
+      handleEl.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('button')) return;
+        dragging = true;
+        const rect = winEl.getBoundingClientRect();
+        winEl.style.left = rect.left + 'px';
+        winEl.style.top = rect.top + 'px';
+        winEl.style.right = 'auto';
+        winEl.style.bottom = 'auto';
+        origLeft = rect.left;
+        origTop = rect.top;
+        startX = e.clientX;
+        startY = e.clientY;
+        handleEl.setPointerCapture(e.pointerId);
+      });
+      handleEl.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        winEl.style.left = Math.max(0, Math.min(window.innerWidth - 100, origLeft + dx)) + 'px';
+        winEl.style.top = Math.max(0, Math.min(window.innerHeight - 60, origTop + dy)) + 'px';
+      });
+      handleEl.addEventListener('pointerup', (e) => {
+        dragging = false;
+        try { handleEl.releasePointerCapture(e.pointerId); } catch (_) {}
+      });
+    }
+    makeDraggable(document.getElementById('left-window'), document.getElementById('left-drag-handle'));
+    makeDraggable(document.getElementById('right-window'), document.getElementById('right-drag-handle'));
+
+    // =========================================================
+    // 5. 專才選擇邏輯
+    // =========================================================
+    function updateSelectionUI() {
+      const ids = state.selectedAgentIds;
+      document.querySelectorAll('.agent-btn').forEach(btn => {
+        const active = ids.includes(btn.dataset.agent);
+        btn.classList.toggle('ring-2', active);
+        btn.classList.toggle('ring-emerald-400', active);
+        const badge = btn.querySelector('.check-badge');
+        if (badge) badge.classList.toggle('hidden', !active);
+      });
+      if (ids.length === 0) {
+        el.selectedAgentLabel.textContent = '未選（執行時自動由 Leader Scout 上陣）';
+        el.runSelectedBtn.textContent = '開始討論';
+      } else {
+        const names = ids.map(id => `${AGENTS[id].name} ${AGENTS[id].emoji}`).join('、');
+        el.selectedAgentLabel.textContent = `已選 ${ids.length} 人：${names}`;
+        el.runSelectedBtn.textContent = `開始討論（已選 ${ids.length} 人）`;
+      }
+      if (typeof entities !== 'undefined') {
+        AGENT_ORDER.forEach(id => {
+          const ent = entities[id];
+          if (!ent || state.isRunning) return;
+          ent.mode = ids.includes(id) ? 'walkingToDesk' : 'walkingToIdle';
+        });
+      }
+    }
+
+    function toggleAgent(agentId) {
+      if (!AGENTS[agentId]) return;
+      const idx = state.selectedAgentIds.indexOf(agentId);
+      if (idx >= 0) {
+        state.selectedAgentIds.splice(idx, 1);
+      } else {
+        state.selectedAgentIds.push(agentId);
+        // 若正在討論或暫停中，動態把新專才插入到 Leader Scout 匯報之前
+        if (state.isRunning && state.activeQueue.length > 0 && !state.activeQueue.includes(agentId)) {
+          const scoutIdx = state.activeQueue.indexOf('scout');
+          if (scoutIdx >= 0) {
+            state.activeQueue.splice(scoutIdx, 0, agentId);
+          } else {
+            state.activeQueue.push(agentId);
+          }
+          if (entities[agentId]) entities[agentId].mode = 'walkingToDesk';
+          const ag = AGENTS[agentId];
+          el.outputContent.textContent += `\n\n➕ [中途加人] 已將 ${ag.emoji} ${ag.name}（${ag.role}）加入本次討論，稍後會在 Leader 匯報前發言！\n`;
+          el.outputContent.scrollTop = el.outputContent.scrollHeight;
+          showToast(`已中途加入 ${ag.emoji} ${ag.name}！`);
+        }
+      }
+      updateSelectionUI();
+    }
+
+    el.selectAllBtn.addEventListener('click', () => { state.selectedAgentIds = [...AGENT_ORDER]; updateSelectionUI(); });
+    el.clearSelectBtn.addEventListener('click', () => { state.selectedAgentIds = []; updateSelectionUI(); });
+    document.querySelectorAll('.agent-btn').forEach(btn => {
+      btn.addEventListener('click', () => toggleAgent(btn.dataset.agent));
+    });
+
+    // =========================================================
+    // 6. 計時器、進度條、暫停／停止與複製控制
+    // =========================================================
+    let timerInterval = null;
+    let timerSeconds = 0;
+
+    function formatTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function startTimer() {
+      stopTimer();
+      timerSeconds = 0;
+      el.runTimer.textContent = '00:00';
+      timerInterval = setInterval(() => {
+        if (!state.isPaused) {
+          timerSeconds++;
+          el.runTimer.textContent = formatTime(timerSeconds);
+        }
+      }, 1000);
+    }
+
+    function stopTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+    }
+
+    function setStreamingUI(running, statusText, pct = 0) {
+      state.isRunning = running;
+      el.runStatusText.textContent = statusText;
+      el.runProgressBar.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+      el.runStatusDot.className = running
+        ? (state.isPaused ? 'w-2 h-2 rounded-full bg-amber-400 shrink-0' : 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0')
+        : 'w-2 h-2 rounded-full bg-slate-500 shrink-0';
+      el.runSelectedBtn.disabled = running;
+      el.runAllBtn.disabled = running;
+      el.pauseBtn.disabled = !running;
+      el.stopBtn.disabled = !running;
+      el.pauseBtn.classList.toggle('hidden', !running);
+      el.stopBtn.classList.toggle('hidden', !running);
+    }
+
+    async function waitIfPaused() {
+      while (state.isPaused && state.isRunning) {
+        await new Promise(r => setTimeout(r, 150));
+      }
+    }
+
+    el.pauseBtn.addEventListener('click', () => {
+      if (!state.isRunning) return;
+      state.isPaused = !state.isPaused;
+      el.pauseBtn.textContent = state.isPaused ? '繼續討論' : '暫停';
+      el.runStatusText.textContent = state.isPaused ? '已暫停（可直接點擊專才按鈕或 3D 角色加人）' : '繼續討論中...';
+      el.runStatusDot.className = state.isPaused
+        ? 'w-2 h-2 rounded-full bg-amber-400 shrink-0'
+        : 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0';
+      showToast(state.isPaused ? '已暫停！現在可點擊專才按鈕或 3D 角色中途加人' : '繼續討論');
+    });
+
+    el.stopBtn.addEventListener('click', () => {
+      if (state.abortController) state.abortController.abort();
+      state.isPaused = false;
+      state.activeQueue = [];
+      stopTimer();
+      setStreamingUI(false, '已手動停止', 0);
+    });
+
+    el.copyOutputBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(el.outputContent.textContent);
+        showToast('已複製討論內容');
+      } catch (e) {
+        showToast('複製失敗，請手動選取文字複製');
+      }
+    });
+    // 清理文字中的怪符號與 Emoji，並保留／補上逗號作為自然停頓位
+    function cleanTextForSpeech(raw) {
+      return raw
+        // 移除 Emoji 與圖示符號
+        .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '')
+        // 移除常見 Markdown 與排版符號（* # - _ ~ ` > [ ] 【 】 ━ ─ = | 等）
+        .replace(/[*#_~`>\[\]【】━─=|•·●◆★✓✕]+/g, ' ')
+        // 移除括號與引號，避免讀出「括號、引號」
+        .replace(/[「」『』""''（）()《》〈〉\/\\]+/g, ' ')
+        // 將換行位自動轉成逗號停頓
+        .replace(/\n+/g, '，')
+        // 統一將分號、冒號、頓號轉成自然逗號停頓，並保留原有逗號與句號
+        .replace(/[:：;；、]+/g, '，')
+        // 合併重複逗號與多餘空白
+        .replace(/，+/g, '，')
+        .replace(/\s+/g, ' ')
+        .replace(/^\s*，+|，+\s*$/g, '')
+        .trim();
+    }
+
+    // 精美 PPT 簡報產生與放映（Present）邏輯
+    let pptSlides = [];
+    let pptIndex = 0;
+
+    function buildPptSlidesFromText() {
+      const task = el.taskInput.value.trim() || 'AI 團隊專案匯報';
+      const sourceText = state.lastLeaderReport || el.outputContent.textContent || '';
+      const slides = [
+        {
+          badge: '封面 Slide',
+          title: task,
+          body: '由 8 人跨領域動物 AI 團隊共同腦震盪完成\nLeader：Scout 🦊 總結匯報\n（支援使用鍵盤 ← / → 方向鍵翻頁）'
+        }
+      ];
+
+      // 嘗試抓取「第 X 頁 / Page X / Slide X」或主要段落標題
+      const rawLines = sourceText.split('\n').map(l => l.trim()).filter(Boolean);
+      let current = null;
+      for (const line of rawLines) {
+        const cleanLine = line.replace(/[*#━─]+/g, '').trim();
+        if (!cleanLine) continue;
+        const isHeader = /^(第\s*[0-9一二三四五六七八九十]+\s*頁|slide\s*\d+|page\s*\d+|【.+?】|\d+\.\s*【)/i.test(cleanLine);
+        if (isHeader) {
+          if (current && current.body.length > 0) {
+            slides.push({
+              badge: `Slide ${slides.length + 1}`,
+              title: current.title,
+              body: current.body.slice(0, 6).join('\n')
+            });
+          }
+          current = { title: cleanLine.replace(/^[0-9\.]+\s*/, ''), body: [] };
+        } else if (current) {
+          current.body.push(cleanLine);
+        } else if (cleanLine.length > 10 && slides.length < 7) {
+          current = { title: '重點整理', body: [cleanLine] };
+        }
+      }
+      if (current && current.body.length > 0) {
+        slides.push({
+          badge: `Slide ${slides.length + 1}`,
+          title: current.title,
+          body: current.body.slice(0, 6).join('\n')
+        });
+      }
+
+      if (slides.length === 1) {
+        slides.push({
+          badge: 'Slide 2',
+          title: '核心結論與下一步行動',
+          body: sourceText.slice(0, 420) || '尚未有足夠討論內容，請先按下「開始討論」或「Run All 8」。'
+        });
+      }
+      return slides;
+    }
+
+    function renderPptSlide() {
+      if (!pptSlides.length) return;
+      const s = pptSlides[pptIndex];
+      el.pptSlideCounter.textContent = `${pptIndex + 1} / ${pptSlides.length}`;
+      el.pptSlideBadge.textContent = s.badge;
+      el.pptSlideTitle.textContent = s.title;
+      el.pptSlideBody.textContent = s.body;
+      el.pptProgressBar.style.width = `${Math.round(((pptIndex + 1) / pptSlides.length) * 100)}%`;
+      el.pptPrevBtn.disabled = pptIndex === 0;
+      el.pptNextBtn.disabled = pptIndex === pptSlides.length - 1;
+      el.pptPrevBtn.classList.toggle('opacity-40', pptIndex === 0);
+      el.pptNextBtn.classList.toggle('opacity-40', pptIndex === pptSlides.length - 1);
+    }
+
+    el.openPptBtn.addEventListener('click', () => {
+      pptSlides = buildPptSlidesFromText();
+      pptIndex = 0;
+      el.pptDeckTitle.textContent = el.taskInput.value.trim() ? `簡報：${el.taskInput.value.trim().slice(0, 26)}` : 'AI 團隊簡報匯報';
+      renderPptSlide();
+      el.pptModal.classList.remove('hidden');
+      if (entities.scout) entities.scout.mode = 'presentingCenter';
+    });
+
+    el.closePptBtn.addEventListener('click', () => {
+      el.pptModal.classList.add('hidden');
+      if (entities.scout) entities.scout.mode = 'walkingToIdle';
+    });
+    el.pptPrevBtn.addEventListener('click', () => {
+      if (pptIndex > 0) { pptIndex--; renderPptSlide(); }
+    });
+    el.pptNextBtn.addEventListener('click', () => {
+      if (pptIndex < pptSlides.length - 1) { pptIndex++; renderPptSlide(); }
+    });
+    window.addEventListener('keydown', (e) => {
+      if (el.pptModal.classList.contains('hidden')) return;
+      if (e.key === 'ArrowRight' && pptIndex < pptSlides.length - 1) { pptIndex++; renderPptSlide(); }
+      if (e.key === 'ArrowLeft' && pptIndex > 0) { pptIndex--; renderPptSlide(); }
+      if (e.key === 'Escape') { el.pptModal.classList.add('hidden'); }
+    });
+
+    // 瀏覽器原生中文／廣東話語音朗讀 Leader 匯報（朗讀時 Scout 站出正中間面向 CEO）
+    let isSpeaking = false;
+    el.speakReportBtn.addEventListener('click', () => {
+      if (!('speechSynthesis' in window)) {
+        showToast('此瀏覽器不支援語音朗讀');
+        return;
+      }
+      if (isSpeaking) {
+        window.speechSynthesis.cancel();
+        isSpeaking = false;
+        el.speakReportBtn.textContent = '🔊 語音匯報';
+        if (entities.scout) entities.scout.mode = 'walkingToIdle';
+        return;
+      }
+      const rawText = state.lastLeaderReport || el.outputContent.textContent;
+      const text = cleanTextForSpeech(rawText);
+      if (!text) return;
+      if (entities.scout) entities.scout.mode = 'presentingCenter';
+      const utter = new SpeechSynthesisUtterance(text.slice(0, 1200));
+      utter.lang = 'zh-HK';
+      utter.rate = 1.05;
+      utter.onend = () => {
+        isSpeaking = false;
+        el.speakReportBtn.textContent = '🔊 語音匯報';
+        if (entities.scout) entities.scout.mode = 'walkingToIdle';
+      };
+      utter.onerror = () => {
+        isSpeaking = false;
+        el.speakReportBtn.textContent = '🔊 語音匯報';
+        if (entities.scout) entities.scout.mode = 'walkingToIdle';
+      };
+      isSpeaking = true;
+      el.speakReportBtn.textContent = '⏹ 停止語音';
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(utter);
+    });
+
+    async function streamAgent(agent, task, contextSummary, signal) {
+      const ceoNotes = state.ceoComments.length > 0
+        ? `\n\n【CEO 補充指令】：\n- ${state.ceoComments.join('\n- ')}`
+        : '';
+      const userPrompt = agent.id === 'scout' && contextSummary
+        ? `產品／討論議題：${task}${ceoNotes}\n\n【團隊各專才已完成討論內容如下，請以此整合匯報】：\n${contextSummary}\n\n請用繁體中文（香港廣東話）產出：【文字總結匯報】、【6頁 PPT 簡報大綱】與【60秒廣東話語音講稿】。`
+        : `產品／討論議題：${task}${ceoNotes}\n\n請嚴格以繁體中文（香港廣東話）進行思考與回覆，提出具體可落地的建議。`;
+
+      let collected = '';
+      if (state.provider === 'gemini') {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse&key=${encodeURIComponent(state.apiKey)}`;
+        const resp = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            system_instruction: { parts: [{ text: agent.systemPrompt }] },
+            contents: [{ role: 'user', parts: [{ text: userPrompt }] }]
+          }),
+          signal
+        });
+        if (!resp.ok) {
+          const errText = await resp.text();
+          throw new Error(`Gemini API 錯誤 (${resp.status}): ${errText.slice(0, 220)}`);
+        }
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let buf = '';
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += decoder.decode(value, { stream: true });
+          const lines = buf.split('\n');
+          buf = lines.pop() || '';
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed.startsWith('data:')) continue;
+            const jsonStr = trimmed.slice(5).trim();
+            if (!jsonStr || jsonStr === '[DONE]') continue;
+            try {
+              const obj = JSON.parse(jsonStr);
+              const chunk = obj?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+              if (chunk) {
+                collected += chunk;
+                el.outputContent.textContent += chunk;
+                el.outputContent.scrollTop = el.outputContent.scrollHeight;
+              }
+            } catch (_) {}
+          }
+        }
+      } else {
+        const model = state.provider === 'deepseek-reasoner' ? 'deepseek-reasoner' : 'deepseek-chat';
+        const resp = await fetch('https://api.deepseek.com/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${state.apiKey}`
+          },
+          body: JSON.stringify({
+            model,
+            stream: true,
+            messages: [
+              { role: 'system', content: agent.systemPrompt },
+              { role: 'user', content: userPrompt }
+            ]
+          }),
+          signal
+        });
+        if (!resp.ok) {
+          const errText = await resp.text();
+          throw new Error(`DeepSeek API 錯誤 (${resp.status}): ${errText.slice(0, 220)}`);
+        }
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let buf = '';
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += decoder.decode(value, { stream: true });
+          const lines = buf.split('\n');
+          buf = lines.pop() || '';
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed.startsWith('data:')) continue;
+            const jsonStr = trimmed.slice(5).trim();
+            if (!jsonStr || jsonStr === '[DONE]') continue;
+            try {
+              const obj = JSON.parse(jsonStr);
+              const delta = obj?.choices?.[0]?.delta;
+              const chunk = (delta?.content || '') || '';
+              if (chunk) {
+                collected += chunk;
+                el.outputContent.textContent += chunk;
+                el.outputContent.scrollTop = el.outputContent.scrollHeight;
+              }
+            } catch (_) {}
+          }
+        }
+      }
+      if (!collected) {
+        el.outputContent.textContent += '\n（未收到任何文字回應，請檢查 API Key 或額度）\n';
+      }
+      return collected;
+    }
+
+    async function runAgents(inputIds) {
+      if (!state.apiKey) {
+        openApiModal();
+        showToast('請先填入你的 API Key');
+        return;
+      }
+      let task = el.taskInput.value.trim();
+      if (!task) {
+        task = '一款帶女朋友到餐廳用餐時點酒不出洋相的 App';
+        el.taskInput.value = task;
+      }
+
+      // 確保永遠由 Leader Scout 最後總結匯報
+      let queue = (inputIds && inputIds.length > 0) ? [...inputIds] : ['atlas', 'nova', 'scout'];
+      queue = queue.filter(id => id !== 'scout');
+      queue.push('scout');
+      state.activeQueue = queue;
+
+      state.isPaused = false;
+      state.abortController = new AbortController();
+      state.lastLeaderReport = '';
+      el.pauseBtn.textContent = '暫停';
+      el.outputContent.textContent = `✅ 已收到任務：使用 ${state.provider} 呼叫 ${state.activeQueue.length} 位專才（最後由 Leader Scout 匯報）\n議題：${task}\n`;
+
+      startTimer();
+      setStreamingUI(true, `準備啟動（0 / ${state.activeQueue.length}）`, 5);
+
+      let teamTranscript = '';
+      try {
+        for (let i = 0; i < state.activeQueue.length; i++) {
+          if (state.abortController.signal.aborted) break;
+          await waitIfPaused();
+          if (!state.isRunning) break;
+
+          const id = state.activeQueue[i];
+          const agent = AGENTS[id];
+          // Scout 匯報時直接站出辦公室正中間面向 CEO，其餘專才坐返自己張櫈
+          if (entities[id]) entities[id].mode = (id === 'scout') ? 'presentingCenter' : 'walkingToDesk';
+
+          const pct = Math.round(((i + 0.2) / state.activeQueue.length) * 100);
+          setStreamingUI(true, `${agent.emoji} ${agent.name}（${agent.role}）${id === 'scout' ? '站出正中間匯報中' : '討論中'} (${i + 1}/${state.activeQueue.length})`, pct);
+          el.outputContent.textContent += `\n\n━━━ ${agent.emoji} ${agent.name}（${agent.role}）━━━\n`;
+          el.outputContent.scrollTop = el.outputContent.scrollHeight;
+
+          const result = await streamAgent(agent, task, teamTranscript, state.abortController.signal);
+          if (id === 'scout') {
+            state.lastLeaderReport = result;
+          } else {
+            teamTranscript += `\n【${agent.name} - ${agent.role}】\n${result.slice(0, 1200)}\n`;
+          }
+
+          if (entities[id] && id !== 'scout') entities[id].mode = 'walkingToIdle';
+          el.runProgressBar.style.width = `${Math.round(((i + 1) / state.activeQueue.length) * 100)}%`;
+        }
+
+        if (!state.abortController.signal.aborted) {
+          stopTimer();
+          setStreamingUI(false, `已完成全部 ${state.activeQueue.length} 位專才討論與 Leader 匯報`, 100);
+          showToast('討論與 Leader 匯報已完成！可按「🔊 語音匯報」朗讀');
+        }
+      } catch (err) {
+        stopTimer();
+        if (err.name === 'AbortError') {
+          setStreamingUI(false, '已手動停止', 0);
+        } else {
+          setStreamingUI(false, '執行失敗', 0);
+          el.outputContent.textContent += `\n\n❌ [錯誤] ${err.message}\n`;
+          el.outputContent.scrollTop = el.outputContent.scrollHeight;
+        }
+        AGENT_ORDER.forEach(id => { if (entities[id]) entities[id].mode = 'walkingToIdle'; });
+      } finally {
+        state.activeQueue = [];
+      }
+    }
+
+    el.runSelectedBtn.addEventListener('click', () => runAgents([...state.selectedAgentIds]));
+    el.runAllBtn.addEventListener('click', () => {
+      state.selectedAgentIds = [...AGENT_ORDER];
+      updateSelectionUI();
+      runAgents(AGENT_ORDER);
+    });
+
+    // =========================================================
+    // 7. Three.js 3D 動物辦公室場景
+    // =========================================================
+    let scene, camera, renderer, controls, raycaster, mouse, clock;
+    const entities = {};
+    const clickableMeshes = [];
+
+    function createLabelSprite(title, subtitle, colorCss) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 96;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      ctx.strokeStyle = colorCss || '#34d399';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(8, 8, 240, 80, 18);
+      else ctx.rect(8, 8, 240, 80);
+      ctx.fill();
+      ctx.stroke();
+      ctx.font = 'bold 26px system-ui, sans-serif';
+      ctx.fillStyle = '#f8fafc';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(title, 128, 36);
+      ctx.font = '17px system-ui, sans-serif';
+      ctx.fillStyle = colorCss || '#94a3b8';
+      ctx.fillText(subtitle, 128, 66);
+      const texture = new THREE.CanvasTexture(canvas);
+      const mat = new THREE.SpriteMaterial({ map: texture, transparent: true });
+      const sprite = new THREE.Sprite(mat);
+      sprite.scale.set(2.1, 0.78, 1);
+      return sprite;
+    }
+
+    function createPottedPlant(x, z, scale = 1) {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+      g.scale.setScalar(scale);
+      const pot = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.28, 0.2, 0.45, 10),
+        new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.8 })
+      );
+      pot.position.y = 0.225;
+      pot.castShadow = true;
+      g.add(pot);
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.7 });
+      for (let i = 0; i < 4; i++) {
+        const leaf = new THREE.Mesh(new THREE.DodecahedronGeometry(0.24), leafMat);
+        leaf.position.set((Math.random() - 0.5) * 0.25, 0.62 + i * 0.1, (Math.random() - 0.5) * 0.25);
+        leaf.castShadow = true;
+        g.add(leaf);
+      }
+      scene.add(g);
+    }
+
+    function buildDesk(agent) {
+      const group = new THREE.Group();
+      group.position.set(agent.deskPos.x, 0, agent.deskPos.z);
+      const topMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6, metalness: 0.2 });
+      const legMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5, metalness: 0.4 });
+      const top = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 1.1), topMat);
+      top.position.y = 0.9;
+      top.castShadow = true;
+      top.receiveShadow = true;
+      group.add(top);
+      [[-0.95, -0.45], [0.95, -0.45], [-0.95, 0.45], [0.95, 0.45]].forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.9, 0.1), legMat);
+        leg.position.set(lx, 0.45, lz);
+        leg.castShadow = true;
+        group.add(leg);
+      });
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.68, 0.08), legMat);
+      frame.position.set(0, 1.38, -0.22);
+      frame.castShadow = true;
+      group.add(frame);
+      const screenMat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x10b981, emissiveIntensity: 0.55, roughness: 0.2 });
+      const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 0.56), screenMat);
+      screen.position.set(0, 1.38, -0.175);
+      group.add(screen);
+      const screenLight = new THREE.PointLight(0x10b981, 0.5, 3.2);
+      screenLight.position.set(0, 1.38, 0.25);
+      group.add(screenLight);
+      const label = createLabelSprite(`${agent.emoji} ${agent.name}`, agent.role, agent.colorCss);
+      label.position.set(0, 2.35, -0.15);
+      group.add(label);
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.1, 0.66), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+      seat.position.set(0, 0.48, 0.95);
+      seat.castShadow = true;
+      group.add(seat);
+      top.userData.agentId = agent.id;
+      frame.userData.agentId = agent.id;
+      clickableMeshes.push(top, frame);
+      scene.add(group);
+      return { group, screenMat, screenLight };
+    }
+
+    function buildAnimalAgent(agent) {
+      const root = new THREE.Group();
+      root.position.set(agent.idlePos.x, 0, agent.idlePos.z);
+      root.rotation.y = Math.PI;
+      const furMat = new THREE.MeshStandardMaterial({ color: agent.furColor, roughness: 0.6 });
+      const snoutMat = new THREE.MeshStandardMaterial({ color: agent.snoutColor, roughness: 0.65 });
+      const suitMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.55 });
+      const accentMat = new THREE.MeshStandardMaterial({ color: agent.colorHex, emissive: agent.colorHex, emissiveIntensity: 0.4 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a });
+
+      const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.5, 0.2), darkMat);
+      leftLeg.position.set(-0.16, 0.25, 0);
+      leftLeg.castShadow = true;
+      root.add(leftLeg);
+      const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.5, 0.2), darkMat);
+      rightLeg.position.set(0.16, 0.25, 0);
+      rightLeg.castShadow = true;
+      root.add(rightLeg);
+
+      const torsoGroup = new THREE.Group();
+      torsoGroup.position.set(0, 0.5, 0);
+      root.add(torsoGroup);
+
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.38), suitMat);
+      torso.position.y = 0.31;
+      torso.castShadow = true;
+      torsoGroup.add(torso);
+      const tie = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.32, 0.04), accentMat);
+      tie.position.set(0, 0.34, -0.2);
+      torsoGroup.add(tie);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.5, 0.48), furMat);
+      head.position.set(0, 0.9, 0);
+      head.castShadow = true;
+      torsoGroup.add(head);
+      const snout = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.2, 0.12), snoutMat);
+      snout.position.set(0, 0.8, -0.25);
+      torsoGroup.add(snout);
+      const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.04), darkMat);
+      eyeL.position.set(-0.14, 0.96, -0.25);
+      const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.04), darkMat);
+      eyeR.position.set(0.14, 0.96, -0.25);
+      torsoGroup.add(eyeL, eyeR);
+
+      if (agent.animal === 'fox' || agent.animal === 'cat' || agent.animal === 'shiba') {
+        const earGeo = new THREE.ConeGeometry(0.12, 0.28, 4);
+        const earL = new THREE.Mesh(earGeo, furMat);
+        earL.position.set(-0.18, 1.26, -0.02);
+        const earR = new THREE.Mesh(earGeo, furMat);
+        earR.position.set(0.18, 1.26, -0.02);
+        torsoGroup.add(earL, earR);
+      } else if (agent.animal === 'bear' || agent.animal === 'beaver') {
+        const earGeo = new THREE.CylinderGeometry(0.1, 0.1, 0.08, 12);
+        const earL = new THREE.Mesh(earGeo, furMat);
+        earL.rotation.x = Math.PI / 2;
+        earL.position.set(-0.22, 1.2, 0);
+        const earR = new THREE.Mesh(earGeo, furMat);
+        earR.rotation.x = Math.PI / 2;
+        earR.position.set(0.22, 1.2, 0);
+        torsoGroup.add(earL, earR);
+      } else if (agent.animal === 'peacock') {
+        const crest = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.28, 5), accentMat);
+        crest.position.set(0, 1.28, 0);
+        torsoGroup.add(crest);
+      }
+
+      const leftArmPivot = new THREE.Group();
+      leftArmPivot.position.set(-0.4, 0.54, 0);
+      const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.48, 0.16), furMat);
+      leftArm.position.y = -0.22;
+      leftArmPivot.add(leftArm);
+      torsoGroup.add(leftArmPivot);
+
+      const rightArmPivot = new THREE.Group();
+      rightArmPivot.position.set(0.4, 0.54, 0);
+      const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.48, 0.16), furMat);
+      rightArm.position.y = -0.22;
+      rightArmPivot.add(rightArm);
+      torsoGroup.add(rightArmPivot);
+
+      [torso, head, snout, leftLeg, rightLeg].forEach(mesh => {
+        mesh.userData.agentId = agent.id;
+        clickableMeshes.push(mesh);
+      });
+
+      scene.add(root);
+      return { root, torsoGroup, leftLeg, rightLeg, leftArmPivot, rightArmPivot };
+    }
+
+    function initScene() {
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0b1120);
+      scene.fog = new THREE.Fog(0x0b1120, 28, 68);
+
+      camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 120);
+      camera.position.set(1.2, 11.8, 19.2);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      el.container.innerHTML = '';
+      el.container.appendChild(renderer.domElement);
+
+      if (typeof THREE.OrbitControls === 'function') {
+        controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.target.set(1.2, 0.5, 0.2);
+        controls.maxPolarAngle = Math.PI / 2.15;
+        controls.minDistance = 7.5;
+        controls.maxDistance = 36;
+        controls.update();
+      }
+
+      scene.add(new THREE.AmbientLight(0xfef3c7, 0.62));
+      const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+      dirLight.position.set(8, 16, 12);
+      dirLight.castShadow = true;
+      scene.add(dirLight);
+
+      const floor = new THREE.Mesh(
+        new THREE.BoxGeometry(20.6, 0.35, 13.0),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.78 })
+      );
+      floor.position.set(1.3, -0.175, 0.6);
+      floor.receiveShadow = true;
+      scene.add(floor);
+
+      const grid = new THREE.GridHelper(20.0, 20, 0x334155, 0x263449);
+      grid.position.set(1.3, 0.005, 0.6);
+      scene.add(grid);
+
+      const backWall = new THREE.Mesh(
+        new THREE.BoxGeometry(20.6, 3.8, 0.25),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85 })
+      );
+      backWall.position.set(1.3, 1.9, -5.8);
+      scene.add(backWall);
+
+      const wallStrip = new THREE.Mesh(
+        new THREE.BoxGeometry(18.0, 0.06, 0.06),
+        new THREE.MeshStandardMaterial({ color: 0xfde68a, emissive: 0xf59e0b, emissiveIntensity: 0.9 })
+      );
+      wallStrip.position.set(1.3, 3.25, -5.65);
+      scene.add(wallStrip);
+
+      createPottedPlant(-8.2, -4.4, 1.2);
+      createPottedPlant(10.8, -4.4, 1.15);
+      createPottedPlant(-8.2, 5.2, 1.0);
+      createPottedPlant(10.8, 5.2, 1.0);
+
+      AGENT_ORDER.forEach(id => {
+        const agent = AGENTS[id];
+        entities[id] = { agent, desk: buildDesk(agent), robot: buildAnimalAgent(agent), mode: 'idle' };
+      });
+
+      raycaster = new THREE.Raycaster();
+      mouse = new THREE.Vector2();
+      clock = new THREE.Clock();
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      renderer.domElement.addEventListener('click', (event) => {
+        mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+        mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(mouse, camera);
+        const hits = raycaster.intersectObjects(clickableMeshes, false);
+        if (hits.length > 0 && hits[0].object.userData.agentId) {
+          toggleAgent(hits[0].object.userData.agentId);
+        }
+      });
+
+      updateSelectionUI();
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (!renderer || !scene || !camera) return;
+      const dt = clock ? Math.min(clock.getDelta(), 0.05) : 0.016;
+      const elapsed = clock ? clock.elapsedTime : 0;
+
+      AGENT_ORDER.forEach((id, idx) => {
+        const ent = entities[id];
+        if (!ent) return;
+        const { agent, desk, robot } = ent;
+        const seatZ = agent.deskPos.z + 0.95;
+
+        if (ent.mode === 'idle') {
+          robot.root.rotation.y = THREE.MathUtils.lerp(robot.root.rotation.y, Math.PI, dt * 6);
+          robot.torsoGroup.position.y = 0.5 + Math.sin(elapsed * 2.2 + idx) * 0.025;
+          robot.leftLeg.rotation.x = THREE.MathUtils.lerp(robot.leftLeg.rotation.x, 0, dt * 6);
+          robot.rightLeg.rotation.x = THREE.MathUtils.lerp(robot.rightLeg.rotation.x, 0, dt * 6);
+          robot.leftArmPivot.rotation.x = THREE.MathUtils.lerp(robot.leftArmPivot.rotation.x, 0, dt * 6);
+          robot.rightArmPivot.rotation.x = THREE.MathUtils.lerp(robot.rightArmPivot.rotation.x, 0, dt * 6);
+          desk.screenMat.emissiveIntensity = THREE.MathUtils.lerp(desk.screenMat.emissiveIntensity, 0.55, dt * 4);
+          desk.screenLight.intensity = THREE.MathUtils.lerp(desk.screenLight.intensity, 0.5, dt * 4);
+        } else if (ent.mode === 'walkingToDesk') {
+          // 精準走回自己辦公桌正前方的椅子座標
+          robot.root.rotation.y = THREE.MathUtils.lerp(robot.root.rotation.y, 0, dt * 8);
+          const dx = agent.deskPos.x - robot.root.position.x;
+          const dz = seatZ - robot.root.position.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist > 0.08) {
+            const step = Math.min(dist, 3.6 * dt);
+            robot.root.position.x += (dx / dist) * step;
+            robot.root.position.z += (dz / dist) * step;
+            const swing = Math.sin(elapsed * 10) * 0.5;
+            robot.leftLeg.rotation.x = swing;
+            robot.rightLeg.rotation.x = -swing;
+          } else {
+            robot.root.position.x = agent.deskPos.x;
+            robot.root.position.z = seatZ;
+            ent.mode = 'typing';
+          }
+        } else if (ent.mode === 'typing') {
+          // 嚴格鎖定在自己座位正中央，確保不會坐錯位
+          robot.root.position.x = THREE.MathUtils.lerp(robot.root.position.x, agent.deskPos.x, dt * 10);
+          robot.root.position.z = THREE.MathUtils.lerp(robot.root.position.z, seatZ, dt * 10);
+          robot.root.rotation.y = THREE.MathUtils.lerp(robot.root.rotation.y, 0, dt * 8);
+          robot.torsoGroup.position.y = THREE.MathUtils.lerp(robot.torsoGroup.position.y, 0.35, dt * 8);
+          robot.leftLeg.rotation.x = THREE.MathUtils.lerp(robot.leftLeg.rotation.x, -Math.PI / 2.2, dt * 8);
+          robot.rightLeg.rotation.x = THREE.MathUtils.lerp(robot.rightLeg.rotation.x, -Math.PI / 2.2, dt * 8);
+          const wave = Math.sin(elapsed * 16 + idx);
+          robot.leftArmPivot.rotation.x = 1.15 + wave * 0.14;
+          robot.rightArmPivot.rotation.x = 1.15 - wave * 0.14;
+          desk.screenMat.emissiveIntensity = 1.35 + Math.sin(elapsed * 6.5) * 0.4;
+          desk.screenLight.intensity = 1.4 + Math.sin(elapsed * 6.5) * 0.35;
+        } else if (ent.mode === 'presentingCenter') {
+          // Leader Scout 站出辦公室前排正中間（x: 0.0, z: 3.4）面向 CEO 生動匯報
+          const centerX = 0.0;
+          const centerZ = 3.4;
+          const dx = centerX - robot.root.position.x;
+          const dz = centerZ - robot.root.position.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist > 0.12) {
+            const step = Math.min(dist, 4.2 * dt);
+            robot.root.position.x += (dx / dist) * step;
+            robot.root.position.z += (dz / dist) * step;
+            const swing = Math.sin(elapsed * 11) * 0.5;
+            robot.leftLeg.rotation.x = swing;
+            robot.rightLeg.rotation.x = -swing;
+            robot.torsoGroup.position.y = 0.5 + Math.abs(Math.sin(elapsed * 11)) * 0.04;
+          } else {
+            robot.root.position.x = centerX;
+            robot.root.position.z = centerZ;
+            robot.leftLeg.rotation.x = THREE.MathUtils.lerp(robot.leftLeg.rotation.x, 0, dt * 8);
+            robot.rightLeg.rotation.x = THREE.MathUtils.lerp(robot.rightLeg.rotation.x, 0, dt * 8);
+            robot.torsoGroup.position.y = 0.5 + Math.sin(elapsed * 4.5) * 0.035;
+            // 演講揮手手勢
+            robot.leftArmPivot.rotation.x = -0.55 + Math.sin(elapsed * 5.2) * 0.25;
+            robot.rightArmPivot.rotation.x = -0.4 + Math.cos(elapsed * 4.8) * 0.22;
+          }
+          robot.root.rotation.y = THREE.MathUtils.lerp(robot.root.rotation.y, Math.PI, dt * 7);
+          desk.screenMat.emissiveIntensity = 1.6;
+          desk.screenLight.intensity = 1.5;
+        } else if (ent.mode === 'walkingToIdle') {
+          robot.root.rotation.y = THREE.MathUtils.lerp(robot.root.rotation.y, Math.PI, dt * 6);
+          robot.torsoGroup.position.y = THREE.MathUtils.lerp(robot.torsoGroup.position.y, 0.5, dt * 8);
+          const dx = agent.idlePos.x - robot.root.position.x;
+          const dz = agent.idlePos.z - robot.root.position.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist > 0.12) {
+            const step = Math.min(dist, 3.0 * dt);
+            robot.root.position.x += (dx / dist) * step;
+            robot.root.position.z += (dz / dist) * step;
+            const swing = Math.sin(elapsed * 9) * 0.45;
+            robot.leftLeg.rotation.x = swing;
+            robot.rightLeg.rotation.x = -swing;
+          } else {
+            robot.root.position.x = agent.idlePos.x;
+            robot.root.position.z = agent.idlePos.z;
+            ent.mode = 'idle';
+          }
+          desk.screenMat.emissiveIntensity = THREE.MathUtils.lerp(desk.screenMat.emissiveIntensity, 0.55, dt * 4);
+          desk.screenLight.intensity = THREE.MathUtils.lerp(desk.screenLight.intensity, 0.5, dt * 4);
+        }
+      });
+
+      if (controls) controls.update();
+      renderer.render(scene, camera);
+    }
+
+    function bootAll() {
+      loadSavedSettings();
+      if (typeof THREE !== 'undefined') {
+        try {
+          initScene();
+          animate();
+        } catch (err) {
+          el.container.innerHTML = `<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0b1120;color:#fca5a5;padding:24px;text-align:center;">3D 啟動錯誤：${err.message}</div>`;
+        }
+      } else {
+        el.container.innerHTML = '<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0b1120;color:#fde68a;padding:24px;text-align:center;">Three.js 尚未載入，請點擊編輯器右上角下載此 HTML 檔案，再用 Google Chrome 開啟。</div>';
+      }
+    }
+
+    if (document.readyState === 'complete') bootAll();
+    else window.addEventListener('load', bootAll);
+  </script>
+</body>
+</html>
