@@ -981,13 +981,15 @@
       window.speechSynthesis.speak(utter);
     });
 
-    async function streamAgent(agent, task, contextSummary, signal) {
+    async function streamAgent(agent, task, contextSummary, signal, customUserPrompt = '') {
       const ceoNotes = state.ceoComments.length > 0
         ? `\n\n【CEO 補充指令】：\n- ${state.ceoComments.join('\n- ')}`
         : '';
-      const userPrompt = agent.id === 'scout' && contextSummary
-        ? `產品／討論議題：${task}${ceoNotes}\n\n【團隊各專才已完成討論內容如下，請以此整合匯報】：\n${contextSummary}\n\n請用繁體中文（香港廣東話）產出：【文字總結匯報】、【6頁 PPT 簡報大綱】與【60秒廣東話語音講稿】。`
-        : `產品／討論議題：${task}${ceoNotes}\n\n請嚴格以繁體中文（香港廣東話）進行思考與回覆，提出具體可落地的建議。`;
+      const userPrompt = customUserPrompt || (
+        agent.id === 'scout' && contextSummary
+          ? `產品／討論議題：${task}${ceoNotes}\n\n【團隊各專才已完成討論內容如下，請以此整合匯報】：\n${contextSummary}\n\n請用繁體中文（香港廣東話）產出：【文字總結匯報】、【6頁 PPT 簡報大綱】與【60秒廣東話語音講稿】。`
+          : `產品／討論議題：${task}${ceoNotes}\n\n請嚴格以繁體中文（香港廣東話）進行思考與回覆，提出具體可落地的建議。`
+      );
 
       let collected = '';
       if (state.provider === 'gemini') {
@@ -1084,6 +1086,85 @@
       }
       return collected;
     }
+
+    async function submitCeoComment() {
+      const comment = el.ceoCommentInput.value.trim();
+      if (!comment) {
+        showToast('請先輸入要給 CEO 團隊的補充內容');
+        el.ceoCommentInput.focus();
+        return;
+      }
+
+      if (state.isRunning) {
+        state.ceoComments.push(comment);
+        el.ceoCommentInput.value = '';
+        el.outputContent.textContent += `\n\n📝 [CEO 補充指令] 已記錄，會融入後續專才與 Leader Scout 匯報：\n${comment}\n`;
+        el.outputContent.scrollTop = el.outputContent.scrollHeight;
+        showToast('已加入 CEO 補充指令，將融入後續討論');
+        return;
+      }
+
+      if (!state.apiKey) {
+        openApiModal();
+        showToast('請先填入你的 API Key');
+        return;
+      }
+
+      const currentTask = el.taskInput.value.trim();
+      const taskContext = currentTask ? `\n\n【目前討論議題】：\n${currentTask}` : '';
+      const previousReport = state.lastLeaderReport
+        ? `\n\n【你對上一次嘅 Leader 匯報，可作參考】：\n${state.lastLeaderReport.slice(0, 4000)}`
+        : '';
+      const answerPrompt = `CEO 即時問你：${comment}${taskContext}${previousReport}\n\n請以 Leader Scout 身份，用繁體中文（香港廣東話）即時回答 CEO。直接回答呢條問題，唔使輸出 PPT 大綱或語音講稿；結論要用最簡單易明嘅「人話」，多用短句同逗號停頓，語氣要真誠、有感情、打動人心。`;
+
+      el.ceoCommentInput.value = '';
+      el.ceoCommentInput.disabled = true;
+      el.sendCommentBtn.disabled = true;
+      state.isPaused = false;
+      state.activeQueue = ['scout'];
+      state.abortController = new AbortController();
+      el.pauseBtn.textContent = '暫停';
+
+      if (entities.scout) entities.scout.mode = 'presentingCenter';
+      startTimer();
+      setStreamingUI(true, '🦊 Scout 站出正中間即時回答 CEO 中', 15);
+      el.outputContent.textContent += `\n\n━━━ 🦊 Scout 即時回答 CEO ━━━\n❓ ${comment}\n\n`;
+      el.outputContent.scrollTop = el.outputContent.scrollHeight;
+
+      try {
+        const result = await streamAgent(AGENTS.scout, comment, '', state.abortController.signal, answerPrompt);
+        stopTimer();
+        if (!state.abortController.signal.aborted) {
+          state.lastLeaderReport = result;
+          if (result) el.outputContent.textContent += '\n';
+          setStreamingUI(false, 'Leader Scout 已回答 CEO 提問', 100);
+          showToast('Scout 已回答 CEO 提問');
+          if (entities.scout) entities.scout.mode = 'walkingToDesk';
+        }
+      } catch (err) {
+        stopTimer();
+        if (err.name === 'AbortError') {
+          setStreamingUI(false, '已停止即時回答', 0);
+        } else {
+          setStreamingUI(false, '即時回答失敗', 0);
+          el.outputContent.textContent += `\n\n❌ [錯誤] ${err.message}\n`;
+        }
+        el.outputContent.scrollTop = el.outputContent.scrollHeight;
+        if (entities.scout) entities.scout.mode = 'walkingToDesk';
+      } finally {
+        state.activeQueue = [];
+        el.ceoCommentInput.disabled = false;
+        el.sendCommentBtn.disabled = false;
+      }
+    }
+
+    el.sendCommentBtn.addEventListener('click', submitCeoComment);
+    el.ceoCommentInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
+        e.preventDefault();
+        submitCeoComment();
+      }
+    });
 
     async function runAgents(inputIds) {
       if (!state.apiKey) {
