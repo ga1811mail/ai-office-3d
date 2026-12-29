@@ -104,13 +104,18 @@
         class="glass-panel rounded-xl px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-cyan-200 hover:bg-cyan-500/10 transition cursor-pointer whitespace-nowrap">
         📊 Dashboard
       </button>
+      <button id="save-project-btn" type="button"
+        title="儲存目前專案，下次可在 Dashboard 取回"
+        class="glass-panel rounded-xl px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-amber-200 hover:bg-amber-500/10 transition cursor-pointer whitespace-nowrap">
+        💾 Save
+      </button>
       <button id="pause-project-btn" type="button"
         class="rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] px-3 py-1.5 text-[11px] sm:text-xs font-bold text-slate-950 transition cursor-pointer whitespace-nowrap">
         ✅ 暫時完成
       </button>
       <span id="version-badge"
         class="glass-panel inline-flex items-center rounded-full px-2.5 py-1.5 text-[11px] sm:text-xs font-bold font-mono text-cyan-200 border border-cyan-400/30">
-        v2.9
+        v3.0
       </span>
       <button id="reload-version-btn" type="button"
         title="強制重新載入最新版本，並保留 API Key 與討論議題"
@@ -454,7 +459,7 @@
           <p id="dashboard-subtitle" class="mt-0.5 text-[11px] sm:text-xs text-slate-400">暫時完成的項目會保存在此瀏覽器，可隨時取回繼續。</p>
         </div>
         <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
-          <span id="dashboard-version" class="rounded-full bg-cyan-500/15 border border-cyan-400/30 px-2.5 py-1.5 text-[11px] font-mono font-bold text-cyan-200">v2.9</span>
+          <span id="dashboard-version" class="rounded-full bg-cyan-500/15 border border-cyan-400/30 px-2.5 py-1.5 text-[11px] font-mono font-bold text-cyan-200">v3.0</span>
           <button id="new-project-btn" type="button"
             class="min-h-10 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] px-3 py-2 text-xs font-bold text-slate-950 cursor-pointer whitespace-nowrap transition">
             ＋ 開新項目
@@ -524,17 +529,17 @@
   </div>
 
   <script>
-    const APP_VERSION = 'v2.9';
+    const APP_VERSION = 'v3.0';
     const PROJECT_DASHBOARD = {
-      elapsed: '1 小時 50 分',
-      totalTokens: 173866049,
-      inputTokens: 173502987,
-      outputTokens: 363062,
-      reasoningTokens: 144958,
-      estimatedCostUsd: 0.801757698,
-      estimatedCostHkd: 6.2537100444,
+      elapsed: '1 小時 55 分',
+      totalTokens: 195943429,
+      inputTokens: 195564631,
+      outputTokens: 378798,
+      reasoningTokens: 147931,
+      estimatedCostUsd: 0.87989793,
+      estimatedCostHkd: 6.863203854,
       model: 'DeepSeek-V4.1-Flash-1214',
-      completedAt: '2026-12-29 23:37 HKT'
+      completedAt: '2026-12-29 23:42 HKT'
     };
 
     // =========================================================
@@ -708,6 +713,7 @@
       versionBadge: document.getElementById('version-badge'),
       reloadVersionBtn: document.getElementById('reload-version-btn'),
       openDashboardBtn: document.getElementById('open-dashboard-btn'),
+      saveProjectBtn: document.getElementById('save-project-btn'),
       pauseProjectBtn: document.getElementById('pause-project-btn'),
       dashboardModal: document.getElementById('project-dashboard-modal'),
       closeDashboardBtn: document.getElementById('close-dashboard-btn'),
@@ -898,7 +904,7 @@
       }).join('');
     }
 
-    function saveCurrentProject({ silent = false } = {}) {
+    function saveCurrentProject({ silent = false, message = '已暫時完成，項目已存入 Dashboard' } = {}) {
       const projects = loadSavedProjects();
       const now = new Date().toISOString();
       const id = state.currentProjectId || `project_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -922,8 +928,17 @@
       state.currentProjectId = id;
       updateDashboardCurrent();
       renderSavedProjects();
-      if (!silent) showToast('已暫時完成，項目已存入 Dashboard');
+      if (!silent) showToast(message);
       return snapshot;
+    }
+
+    function saveProjectManually() {
+      if (!hasProjectContent()) {
+        showToast('尚未有可儲存的項目內容');
+        el.taskInput.focus();
+        return null;
+      }
+      return saveCurrentProject({ message: '已儲存，下次可在 Dashboard 取回' });
     }
 
     function stopRunForProjectChange(statusText) {
@@ -1000,6 +1015,7 @@
     }
 
     el.openDashboardBtn.addEventListener('click', () => openDashboardModal(false));
+    el.saveProjectBtn.addEventListener('click', saveProjectManually);
     el.pauseProjectBtn.addEventListener('click', () => openDashboardModal(true));
     el.closeDashboardBtn.addEventListener('click', closeDashboardModal);
     el.newProjectBtn.addEventListener('click', startNewProject);
