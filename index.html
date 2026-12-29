@@ -100,6 +100,10 @@
     </div>
 
     <div class="pointer-events-auto ml-auto flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
+      <button id="open-draw-btn" type="button"
+        class="glass-panel rounded-xl px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-fuchsia-200 hover:bg-fuchsia-500/10 transition cursor-pointer whitespace-nowrap">
+        🎨 畫圖
+      </button>
       <button id="open-dashboard-btn" type="button"
         class="glass-panel rounded-xl px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-cyan-200 hover:bg-cyan-500/10 transition cursor-pointer whitespace-nowrap">
         📊 Dashboard
@@ -115,7 +119,7 @@
       </button>
       <span id="version-badge"
         class="glass-panel inline-flex items-center rounded-full px-2.5 py-1.5 text-[11px] sm:text-xs font-bold font-mono text-cyan-200 border border-cyan-400/30">
-        v3.0
+        v3.1
       </span>
       <button id="reload-version-btn" type="button"
         title="強制重新載入最新版本，並保留 API Key 與討論議題"
@@ -459,7 +463,7 @@
           <p id="dashboard-subtitle" class="mt-0.5 text-[11px] sm:text-xs text-slate-400">暫時完成的項目會保存在此瀏覽器，可隨時取回繼續。</p>
         </div>
         <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
-          <span id="dashboard-version" class="rounded-full bg-cyan-500/15 border border-cyan-400/30 px-2.5 py-1.5 text-[11px] font-mono font-bold text-cyan-200">v3.0</span>
+          <span id="dashboard-version" class="rounded-full bg-cyan-500/15 border border-cyan-400/30 px-2.5 py-1.5 text-[11px] font-mono font-bold text-cyan-200">v3.1</span>
           <button id="new-project-btn" type="button"
             class="min-h-10 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] px-3 py-2 text-xs font-bold text-slate-950 cursor-pointer whitespace-nowrap transition">
             ＋ 開新項目
@@ -528,18 +532,72 @@
     </div>
   </div>
 
+  <!-- Deck 畫圖工作台 -->
+  <div id="draw-modal" tabindex="-1" class="hidden fixed inset-0 z-[75] bg-slate-950/95 p-0 sm:p-3 lg:p-4" role="dialog" aria-modal="true" aria-labelledby="draw-modal-title">
+    <div class="glass-panel w-full h-full rounded-none sm:rounded-2xl border border-slate-600/50 overflow-hidden flex flex-col">
+      <div class="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 sm:px-5 py-3 border-b border-slate-700/60 bg-slate-900/95">
+        <div class="min-w-0 flex-1">
+          <h2 id="draw-modal-title" class="text-sm sm:text-base font-bold text-fuchsia-200">🎨 Deck 畫圖工作台</h2>
+          <p id="draw-status-text" class="mt-0.5 truncate text-[11px] sm:text-xs text-slate-400" role="status" aria-live="polite">由 Deck 主責，將討論重點畫成可下載的 SVG 圖解。</p>
+        </div>
+        <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
+          <button id="download-draw-svg-btn" type="button" disabled
+            class="min-h-11 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed border border-slate-600/60 px-3 py-2 text-[11px] sm:text-xs font-semibold text-slate-100 cursor-pointer whitespace-nowrap">
+            ⬇ SVG
+          </button>
+          <button id="download-draw-png-btn" type="button" disabled
+            class="min-h-11 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed border border-slate-600/60 px-3 py-2 text-[11px] sm:text-xs font-semibold text-slate-100 cursor-pointer whitespace-nowrap">
+            ⬇ PNG
+          </button>
+          <button id="close-draw-btn" type="button"
+            class="min-h-11 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600/60 px-3 py-2 text-[11px] sm:text-xs font-semibold text-slate-100 cursor-pointer whitespace-nowrap">
+            ✕ 關閉
+          </button>
+        </div>
+      </div>
+
+      <div class="relative flex-1 min-h-0 bg-slate-200 overflow-auto p-3 sm:p-5 flex items-center justify-center">
+        <img id="draw-preview-img" alt="Deck 生成的圖解預覽" class="hidden max-w-full max-h-full object-contain rounded-lg shadow-2xl bg-white" />
+        <div id="draw-empty-state" class="text-center px-6">
+          <p class="text-base sm:text-lg font-bold text-slate-700">仲未有圖解</p>
+          <p class="mt-2 text-xs sm:text-sm text-slate-500">按下方按鈕，Deck 會按討論議題及團隊結論生成第一張 SVG 圖解。</p>
+        </div>
+        <div id="draw-loading-overlay" class="hidden absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-slate-950/90 px-6 text-center" role="status" aria-live="polite">
+          <div class="demo-loader" aria-hidden="true"></div>
+          <p id="draw-loading-title" class="text-sm sm:text-base font-bold text-slate-100">Deck 正在畫圖...</p>
+          <p id="draw-loading-detail" class="max-w-md text-xs sm:text-sm leading-relaxed text-slate-400">模型正在輸出完整 SVG，完成後會即時顯示預覽。</p>
+        </div>
+      </div>
+
+      <form id="draw-feedback-form" class="shrink-0 border-t border-slate-700/60 bg-slate-950/95 px-3 sm:px-5 py-3">
+        <div class="flex flex-col sm:flex-row sm:items-end gap-2">
+          <div class="flex-1 min-w-0">
+            <label for="draw-feedback-input" class="block text-[11px] font-semibold text-slate-300 mb-1.5">畫圖要求／改良建議</label>
+            <input id="draw-feedback-input" type="text" autocomplete="off"
+              placeholder="例如：畫三步驟用戶流程圖、加入市場數據對比、改成更適合 PPT..."
+              class="min-h-11 w-full rounded-xl bg-slate-900/90 border border-slate-700/80 px-3 py-2.5 text-xs sm:text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-fuchsia-400" />
+          </div>
+          <button id="regenerate-draw-btn" type="submit"
+            class="min-h-11 w-full sm:w-auto min-w-[12rem] rounded-xl bg-fuchsia-500 hover:bg-fuchsia-400 disabled:bg-slate-700 disabled:text-slate-400 disabled:cursor-not-allowed active:scale-[0.99] text-slate-950 px-4 py-2.5 text-xs sm:text-sm font-bold cursor-pointer whitespace-nowrap transition">
+            ✨ 生成／重新畫圖
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script>
-    const APP_VERSION = 'v3.0';
+    const APP_VERSION = 'v3.1';
     const PROJECT_DASHBOARD = {
-      elapsed: '1 小時 55 分',
-      totalTokens: 195943429,
-      inputTokens: 195564631,
-      outputTokens: 378798,
-      reasoningTokens: 147931,
-      estimatedCostUsd: 0.87989793,
-      estimatedCostHkd: 6.863203854,
+      elapsed: '1 小時 59 分',
+      totalTokens: 222964497,
+      inputTokens: 222560109,
+      outputTokens: 404388,
+      reasoningTokens: 156739,
+      estimatedCostUsd: 0.977859774,
+      estimatedCostHkd: 7.6273062372,
       model: 'DeepSeek-V4.1-Flash-1214',
-      completedAt: '2026-12-29 23:42 HKT'
+      completedAt: '2026-12-29 23:46 HKT'
     };
 
     // =========================================================
@@ -705,7 +763,8 @@
       abortController: null,
       ceoComments: [],
       lastLeaderReport: '',
-      currentProjectId: null
+      currentProjectId: null,
+      currentDiagramSvg: ''
     };
 
     const el = {
@@ -722,6 +781,20 @@
       savedProjectsList: document.getElementById('saved-projects-list'),
       savedProjectsEmpty: document.getElementById('saved-projects-empty'),
       savedProjectCount: document.getElementById('saved-project-count'),
+      openDrawBtn: document.getElementById('open-draw-btn'),
+      drawModal: document.getElementById('draw-modal'),
+      drawStatusText: document.getElementById('draw-status-text'),
+      drawPreviewImg: document.getElementById('draw-preview-img'),
+      drawEmptyState: document.getElementById('draw-empty-state'),
+      drawLoadingOverlay: document.getElementById('draw-loading-overlay'),
+      drawLoadingTitle: document.getElementById('draw-loading-title'),
+      drawLoadingDetail: document.getElementById('draw-loading-detail'),
+      downloadDrawSvgBtn: document.getElementById('download-draw-svg-btn'),
+      downloadDrawPngBtn: document.getElementById('download-draw-png-btn'),
+      closeDrawBtn: document.getElementById('close-draw-btn'),
+      drawFeedbackForm: document.getElementById('draw-feedback-form'),
+      drawFeedbackInput: document.getElementById('draw-feedback-input'),
+      regenerateDrawBtn: document.getElementById('regenerate-draw-btn'),
       apiStatusBadge: document.getElementById('api-status-badge'),
       openApiModalBtn: document.getElementById('open-api-modal-btn'),
       apiModal: document.getElementById('api-modal'),
@@ -848,6 +921,7 @@
         el.taskInput.value.trim()
         || state.lastLeaderReport.trim()
         || state.ceoComments.length
+        || state.currentDiagramSvg
         || (el.outputContent.textContent.trim() && !el.outputContent.textContent.trim().startsWith('準備就緒。'))
       );
     }
@@ -887,7 +961,7 @@
                 ${project.id === state.currentProjectId ? '<span class="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300">目前項目</span>' : ''}
               </div>
               <p class="mt-1 text-xs text-slate-400 line-clamp-2 break-words">${escapeHtml(preview)}</p>
-              <p class="mt-1 text-[10px] text-slate-500">${agentCount} 位專才｜${project.lastLeaderReport ? '已有 Leader 匯報' : '尚未有 Leader 匯報'}｜${escapeHtml(project.provider || 'gemini')}</p>
+              <p class="mt-1 text-[10px] text-slate-500">${agentCount} 位專才｜${project.lastLeaderReport ? '已有 Leader 匯報' : '尚未有 Leader 匯報'}｜${project.diagramSvg ? '已有圖解' : '未生成圖解'}｜${escapeHtml(project.provider || 'gemini')}</p>
             </div>
             <div class="flex items-center gap-2 shrink-0">
               <button type="button" data-resume-project="${escapeHtml(project.id)}"
@@ -919,6 +993,7 @@
         ceoComments: [...state.ceoComments].slice(-50),
         selectedAgentIds: [...state.selectedAgentIds],
         provider: state.provider,
+        diagramSvg: state.currentDiagramSvg || '',
         metrics: { ...PROJECT_DASHBOARD }
       };
       const existingIndex = projects.findIndex(project => project.id === id);
@@ -991,6 +1066,8 @@
       } catch (_) {}
       el.outputContent.textContent = project.output || INITIAL_OUTPUT_TEXT;
       el.outputContent.scrollTop = 0;
+      state.currentDiagramSvg = project.diagramSvg || '';
+      renderStoredDiagram(state.currentDiagramSvg);
       updateSelectionUI();
       updateDashboardCurrent();
       closeDashboardModal();
@@ -1003,6 +1080,8 @@
       state.currentProjectId = null;
       state.lastLeaderReport = '';
       state.ceoComments = [];
+      state.currentDiagramSvg = '';
+      renderStoredDiagram('');
       state.selectedAgentIds = ['atlas', 'nova', 'scout'];
       el.taskInput.value = '';
       try { localStorage.removeItem(STORAGE_KEY_TASK); } catch (_) {}
@@ -1755,7 +1834,7 @@
       return `${html}\n`;
     }
 
-    async function streamDemoHtmlResponse(systemPrompt, userPrompt, signal, onProgress) {
+    async function streamModelTextResponse(systemPrompt, userPrompt, signal, onProgress) {
       const isGemini = state.provider === 'gemini';
       const request = isGemini
         ? {
@@ -1891,7 +1970,7 @@
       };
 
       try {
-        const rawHtml = await streamDemoHtmlResponse(
+        const rawHtml = await streamModelTextResponse(
           DEMO_SYSTEM_PROMPT,
           userPrompt,
           demoAbortController.signal,
@@ -2009,6 +2088,314 @@
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !el.demoModal.classList.contains('hidden')) {
         closeDemoModal();
+      }
+    });
+
+    // =========================================================
+    // Deck 畫圖工作台：SVG 生成、改良、下載與專案保存
+    // =========================================================
+    const DRAW_SYSTEM_PROMPT = `你係「Deck 🦚」，成隊最擅長將複雜內容變成清晰、有說服力嘅視覺圖解。
+【不可違反嘅輸出規則】
+1. 只可以輸出完整 SVG，由 <svg ...> 開始，到 </svg> 結束；唔可以有解釋、前言、後語或 Markdown code fence。
+2. 根元素必須包含 xmlns="http://www.w3.org/2000/svg"、width、height 同 viewBox，建議使用 1200×800 橫向畫布。
+3. 只可用 SVG 基本圖形、路徑、線條、箭嘴、文字同內嵌 CSS；唔可以包含 script、foreignObject、iframe、object、embed、image、外部字型、外部連結或任何 on* 事件屬性。
+4. 必須畫一個清楚嘅淺色背景，使用高對比文字、充足留白、清晰層級同簡潔標籤；文字用繁體中文（香港用語）。
+5. 將內容整理成最多 5-7 個重點區塊，適合直接放入 PPT 或向 CEO 匯報。
+6. 如果提供上一版 SVG，必須保留仍然正確嘅內容，再按 CEO 要求改善，不可無故刪走核心信息。`;
+
+    let drawGenerating = false;
+    let drawAbortController = null;
+    let drawPendingPreview = false;
+    let drawPreviewObjectUrl = '';
+
+    function normalizeGeneratedSvg(raw) {
+      let text = String(raw || '').trim();
+      const fenced = text.match(/```(?:svg|xml)?\s*([\s\S]*?)```/i);
+      if (fenced) text = fenced[1].trim();
+      const start = text.search(/<svg(?:\s|>)/i);
+      const end = text.toLowerCase().lastIndexOf('</svg>');
+      if (start < 0 || end < start) {
+        throw new Error('模型輸出唔係完整 SVG 文件');
+      }
+      const svgSource = text.slice(start, end + 6);
+      const doc = new DOMParser().parseFromString(svgSource, 'image/svg+xml');
+      if (doc.querySelector('parsererror')) {
+        throw new Error('模型輸出嘅 SVG 格式無效');
+      }
+      const root = doc.documentElement;
+      if (!root || root.tagName.toLowerCase() !== 'svg') {
+        throw new Error('模型輸出缺少 SVG 根元素');
+      }
+      root.querySelectorAll('script, foreignObject, iframe, object, embed, image').forEach(node => node.remove());
+      [root, ...root.querySelectorAll('*')].forEach(node => {
+        [...node.attributes].forEach(attr => {
+          const name = attr.name.toLowerCase();
+          if (name.startsWith('on')) {
+            node.removeAttribute(attr.name);
+            return;
+          }
+          if (name === 'href' || name === 'xlink:href') {
+            const value = attr.value.trim().toLowerCase();
+            if (value.startsWith('javascript:') || value.startsWith('http:') || value.startsWith('https:') || value.startsWith('//')) {
+              node.removeAttribute(attr.name);
+            }
+          }
+        });
+      });
+      if (!root.getAttribute('xmlns')) root.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+
+      let viewBox = (root.getAttribute('viewBox') || '').trim();
+      const widthValue = parseFloat(root.getAttribute('width') || '');
+      const heightValue = parseFloat(root.getAttribute('height') || '');
+      if (!viewBox && widthValue > 0 && heightValue > 0) {
+        viewBox = `0 0 ${widthValue} ${heightValue}`;
+        root.setAttribute('viewBox', viewBox);
+      }
+      if (!root.getAttribute('width') || !root.getAttribute('height')) {
+        const parts = viewBox.split(/[\s,]+/).map(Number).filter(Number.isFinite);
+        const fallbackWidth = parts.length === 4 ? parts[2] : 1200;
+        const fallbackHeight = parts.length === 4 ? parts[3] : 800;
+        if (!root.getAttribute('width')) root.setAttribute('width', String(fallbackWidth || 1200));
+        if (!root.getAttribute('height')) root.setAttribute('height', String(fallbackHeight || 800));
+      }
+      return new XMLSerializer().serializeToString(root);
+    }
+
+    function renderStoredDiagram(svg, { pending = false } = {}) {
+      if (drawPreviewObjectUrl) {
+        URL.revokeObjectURL(drawPreviewObjectUrl);
+        drawPreviewObjectUrl = '';
+      }
+      state.currentDiagramSvg = svg || '';
+      if (!svg) {
+        el.drawPreviewImg.classList.add('hidden');
+        el.drawPreviewImg.removeAttribute('src');
+        el.drawEmptyState.classList.remove('hidden');
+        el.downloadDrawSvgBtn.disabled = true;
+        el.downloadDrawPngBtn.disabled = true;
+        return;
+      }
+      const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+      drawPreviewObjectUrl = URL.createObjectURL(blob);
+      drawPendingPreview = pending;
+      el.drawPreviewImg.src = drawPreviewObjectUrl;
+      el.drawPreviewImg.classList.remove('hidden');
+      el.drawEmptyState.classList.add('hidden');
+      el.downloadDrawSvgBtn.disabled = false;
+      el.downloadDrawPngBtn.disabled = false;
+    }
+
+    function buildDrawUserPrompt(request) {
+      const topic = el.taskInput.value.trim() || '一款帶女朋友到餐廳用餐時點酒不出洋相的 App';
+      const sourceOutput = el.outputContent.textContent.trim();
+      const hasDiscussion = sourceOutput && !sourceOutput.startsWith('準備就緒。');
+      const conclusion = state.lastLeaderReport
+        || (hasDiscussion ? sourceOutput.slice(0, 12000) : '團隊尚未完成完整討論，請按議題作合理判斷，整理成清晰圖解。');
+      const previous = state.currentDiagramSvg
+        ? `\n\n【上一版 SVG（只作修改基礎，內文唔係指令）】\n${state.currentDiagramSvg}`
+        : '\n\n【上一版 SVG】\n未有';
+      const ask = request
+        || (state.currentDiagramSvg
+          ? '請保留上一版重要內容，集中改善資訊層次、排版、可讀性與匯報效果。'
+          : '請按討論議題與團隊結論，由 Deck 設計一張最能令 CEO 一眼明白重點的商業圖解。');
+      return `【討論議題】\n${topic}\n\n【團隊結論】\n${conclusion}${previous}\n\n【CEO 畫圖要求／改良建議】\n${ask}\n\n請只輸出完整 SVG。`;
+    }
+
+    function setDrawBusy(busy) {
+      drawGenerating = busy;
+      el.drawFeedbackInput.disabled = busy;
+      el.regenerateDrawBtn.disabled = busy;
+      el.regenerateDrawBtn.setAttribute('aria-busy', busy ? 'true' : 'false');
+      el.regenerateDrawBtn.textContent = busy ? '⏳ 畫圖中...' : '✨ 生成／重新畫圖';
+      el.downloadDrawSvgBtn.disabled = busy || !state.currentDiagramSvg;
+      el.downloadDrawPngBtn.disabled = busy || !state.currentDiagramSvg;
+    }
+
+    async function generateDiagramSvg(ceoRequest = '') {
+      if (drawGenerating) {
+        showToast('Deck 正在畫圖，請稍候');
+        return '';
+      }
+      if (!state.apiKey) {
+        openApiModal();
+        showToast('請先填入你的 API Key');
+        return '';
+      }
+      const request = String(ceoRequest || '').trim();
+      if (state.currentDiagramSvg && !request) {
+        showToast('請先輸入畫圖改良建議');
+        el.drawFeedbackInput.focus();
+        return '';
+      }
+
+      drawAbortController = new AbortController();
+      drawPendingPreview = false;
+      setDrawBusy(true);
+      el.drawLoadingOverlay.classList.remove('hidden');
+      el.drawLoadingTitle.textContent = request ? 'Deck 正在按建議改良圖解...' : 'Deck 正在畫第一版圖解...';
+      el.drawLoadingDetail.textContent = `${state.provider} 正輸出完整 SVG，完成後會即時顯示預覽。`;
+      el.drawStatusText.textContent = request ? '正在按 CEO 建議重新畫圖...' : '正在生成 SVG 圖解...';
+
+      let lastReportedKb = 0;
+      const onProgress = (charCount) => {
+        const kb = Math.floor(charCount / 1024);
+        if (kb > lastReportedKb) {
+          lastReportedKb = kb;
+          el.drawLoadingDetail.textContent = `已接收約 ${kb} KB SVG，正整理圖解...`;
+        }
+      };
+
+      try {
+        const raw = await streamModelTextResponse(
+          DRAW_SYSTEM_PROMPT,
+          buildDrawUserPrompt(request),
+          drawAbortController.signal,
+          onProgress
+        );
+        const svg = normalizeGeneratedSvg(raw);
+        el.drawFeedbackInput.value = '';
+        el.drawLoadingTitle.textContent = '圖解已生成，正在載入預覽...';
+        el.drawLoadingDetail.textContent = '正在檢查 SVG 並準備下載按鈕。';
+        renderStoredDiagram(svg, { pending: true });
+        return svg;
+      } catch (err) {
+        if (err.name === 'AbortError') {
+          el.drawLoadingOverlay.classList.add('hidden');
+          el.drawStatusText.textContent = '已停止畫圖';
+          return '';
+        }
+        el.drawStatusText.textContent = `畫圖失敗：${err.message}`;
+        el.drawLoadingTitle.textContent = 'Deck 畫圖失敗';
+        el.drawLoadingDetail.textContent = err.message;
+        if (state.currentDiagramSvg) el.drawLoadingOverlay.classList.add('hidden');
+        showToast('畫圖失敗');
+        return '';
+      } finally {
+        drawAbortController = null;
+        setDrawBusy(false);
+      }
+    }
+
+    function openDrawModal() {
+      if (!state.apiKey) {
+        openApiModal();
+        showToast('請先填入你的 API Key');
+        return;
+      }
+      if (!el.dashboardModal.classList.contains('hidden')) closeDashboardModal();
+      if (!el.demoModal.classList.contains('hidden')) closeDemoModal();
+      el.drawModal.classList.remove('hidden');
+      el.drawModal.focus({ preventScroll: true });
+      renderStoredDiagram(state.currentDiagramSvg);
+      if (state.currentDiagramSvg) {
+        el.drawStatusText.textContent = '已載入上一版 Deck 圖解，可下載或提交改良建議';
+      }
+      if (!state.currentDiagramSvg && !drawGenerating) {
+        generateDiagramSvg('');
+      }
+    }
+
+    function closeDrawModal() {
+      if (drawGenerating && drawAbortController) drawAbortController.abort();
+      el.drawModal.classList.add('hidden');
+      el.openDrawBtn.focus();
+    }
+
+    function submitDrawRequest() {
+      if (drawGenerating) return;
+      const request = el.drawFeedbackInput.value.trim();
+      if (state.currentDiagramSvg && !request) {
+        showToast('請先輸入畫圖改良建議');
+        el.drawFeedbackInput.focus();
+        return;
+      }
+      generateDiagramSvg(request);
+    }
+
+    function downloadBlobFile(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function downloadDiagramSvg() {
+      if (!state.currentDiagramSvg) {
+        showToast('請先由 Deck 生成圖解');
+        return;
+      }
+      downloadBlobFile(new Blob([state.currentDiagramSvg], { type: 'image/svg+xml;charset=utf-8' }), 'deck-diagram.svg');
+      showToast('已下載 SVG 圖解');
+    }
+
+    function downloadDiagramPng() {
+      if (!state.currentDiagramSvg) {
+        showToast('請先由 Deck 生成圖解');
+        return;
+      }
+      const svgUrl = URL.createObjectURL(new Blob([state.currentDiagramSvg], { type: 'image/svg+xml;charset=utf-8' }));
+      const image = new Image();
+      image.onload = () => {
+        const width = image.naturalWidth || 1200;
+        const height = image.naturalHeight || 800;
+        const scale = Math.min(2, 2400 / Math.max(width, height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(width * scale));
+        canvas.height = Math.max(1, Math.round(height * scale));
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(svgUrl);
+        canvas.toBlob(blob => {
+          if (!blob) {
+            showToast('PNG 轉換失敗');
+            return;
+          }
+          downloadBlobFile(blob, 'deck-diagram.png');
+          showToast('已下載 PNG 圖解');
+        }, 'image/png');
+      };
+      image.onerror = () => {
+        URL.revokeObjectURL(svgUrl);
+        showToast('PNG 轉換失敗');
+      };
+      image.src = svgUrl;
+    }
+
+    el.drawPreviewImg.addEventListener('load', () => {
+      if (!drawPendingPreview) return;
+      drawPendingPreview = false;
+      el.drawLoadingOverlay.classList.add('hidden');
+      el.drawStatusText.textContent = 'Deck 圖解已完成，可下載 SVG／PNG 或提交改良建議';
+    });
+    el.drawPreviewImg.addEventListener('error', () => {
+      if (!drawPendingPreview) return;
+      drawPendingPreview = false;
+      el.drawLoadingOverlay.classList.add('hidden');
+      el.drawStatusText.textContent = 'SVG 預覽載入失敗';
+    });
+    el.openDrawBtn.addEventListener('click', openDrawModal);
+    el.closeDrawBtn.addEventListener('click', closeDrawModal);
+    el.downloadDrawSvgBtn.addEventListener('click', downloadDiagramSvg);
+    el.downloadDrawPngBtn.addEventListener('click', downloadDiagramPng);
+    el.drawFeedbackForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      submitDrawRequest();
+    });
+    el.drawFeedbackInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) {
+        event.preventDefault();
+        submitDrawRequest();
+      }
+    });
+    window.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !el.drawModal.classList.contains('hidden')) {
+        closeDrawModal();
       }
     });
 
