@@ -1040,7 +1040,49 @@
     });
 
     // 瀏覽器原生中文／廣東話語音朗讀 Leader 匯報（朗讀時 Scout 站出正中間面向 CEO）
+    const CANTONESE_VOICE_HINTS = [
+      /sin[- ]?ji/i,
+      /tracy/i,
+      /mei[- ]?ling/i,
+      /female/i,
+      /google/i,
+      /粵語/,
+      /廣東話/
+    ];
+    let preferredCantoneseVoice = null;
     let isSpeaking = false;
+
+    function selectPreferredCantoneseVoice(voices) {
+      const hkVoicePool = (voices || []).filter((voice) => {
+        const lang = String(voice?.lang || '').trim().toLowerCase().replace(/_/g, '-');
+        return lang === 'zh-hk' || lang === 'zh-hant-hk' || lang.startsWith('zh-hk-');
+      });
+      for (const hint of CANTONESE_VOICE_HINTS) {
+        const matchedVoice = hkVoicePool.find((voice) => hint.test(String(voice?.name || '')));
+        if (matchedVoice) return matchedVoice;
+      }
+      return hkVoicePool[0] || null;
+    }
+
+    function refreshPreferredCantoneseVoice() {
+      try {
+        const voices = typeof window.speechSynthesis.getVoices === 'function'
+          ? window.speechSynthesis.getVoices()
+          : [];
+        preferredCantoneseVoice = selectPreferredCantoneseVoice(voices);
+      } catch (_) {
+        preferredCantoneseVoice = null;
+      }
+      return preferredCantoneseVoice;
+    }
+
+    if ('speechSynthesis' in window) {
+      refreshPreferredCantoneseVoice();
+      if (typeof window.speechSynthesis.addEventListener === 'function') {
+        window.speechSynthesis.addEventListener('voiceschanged', refreshPreferredCantoneseVoice);
+      }
+    }
+
     el.speakReportBtn.addEventListener('click', () => {
       if (!('speechSynthesis' in window)) {
         showToast('此瀏覽器不支援語音朗讀');
@@ -1057,10 +1099,12 @@
       const text = cleanTextForSpeech(rawText);
       if (!text) return;
       if (entities.scout) entities.scout.mode = 'presentingCenter';
+      const selectedVoice = refreshPreferredCantoneseVoice();
       const utter = new SpeechSynthesisUtterance(text.slice(0, 1200));
       utter.lang = 'zh-HK';
-      utter.rate = 0.88;
-      utter.pitch = 1.05;
+      if (selectedVoice) utter.voice = selectedVoice;
+      utter.rate = 0.85;
+      utter.pitch = 1.08;
       utter.onend = () => {
         isSpeaking = false;
         el.speakReportBtn.textContent = '🔊 語音匯報';
