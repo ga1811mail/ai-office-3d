@@ -102,7 +102,7 @@
     <div class="pointer-events-auto ml-auto flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
       <span id="version-badge"
         class="glass-panel inline-flex items-center rounded-full px-2.5 py-1.5 text-[11px] sm:text-xs font-bold font-mono text-cyan-200 border border-cyan-400/30">
-        v2.5
+        v2.7
       </span>
       <button id="reload-version-btn" type="button"
         title="強制重新載入最新版本，並保留 API Key 與討論議題"
@@ -438,7 +438,7 @@
   </div>
 
   <script>
-    const APP_VERSION = 'v2.5';
+    const APP_VERSION = 'v2.7';
 
     // =========================================================
     // 1. 團隊定義（8 人跨領域動物團隊，生動貼地廣東話、免專業名詞）
@@ -1814,34 +1814,38 @@
       return { group, screenMat, screenLight };
     }
 
-    const characterTextureCache = new Map();
-
-    function loadCharacterTexture(url) {
-      if (characterTextureCache.has(url)) return characterTextureCache.get(url);
-      const texture = new THREE.TextureLoader().load(
-        url,
-        (loaded) => {
-          loaded.encoding = THREE.sRGBEncoding;
-          loaded.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-          loaded.needsUpdate = true;
-        },
-        undefined,
-        (error) => console.warn(`角色圖片載入失敗：${url}`, error)
-      );
-      characterTextureCache.set(url, texture);
-      return texture;
+    function addPart(parent, geometry, material, position = [0, 0, 0], scale = [1, 1, 1], rotation = [0, 0, 0]) {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(...position);
+      mesh.scale.set(...scale);
+      mesh.rotation.set(...rotation);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      parent.add(mesh);
+      return mesh;
     }
 
-    function updateCharacterSprite(robot) {
-      if (!robot.characterSprite) return;
-      const showFront = Math.cos(robot.root.rotation.y) < 0;
-      const desiredTexture = showFront ? robot.frontTexture : robot.backTexture;
-      const material = robot.characterSprite.material;
-      if (material.map !== desiredTexture) {
-        material.map = desiredTexture;
-        material.needsUpdate = true;
-      }
-      material.opacity = desiredTexture?.image?.complete ? 1 : 0;
+    function addSphere(parent, material, position, scale, segments = 20) {
+      return addPart(parent, new THREE.SphereGeometry(1, segments, Math.max(12, segments - 4)), material, position, scale);
+    }
+
+    function addEyeSet(parent, y, z, spread, size, whiteMat, darkMat, glintMat) {
+      [-1, 1].forEach(side => {
+        addSphere(parent, whiteMat, [side * spread, y, z], [0.11 * size, 0.14 * size, 0.075 * size], 16);
+        addSphere(parent, darkMat, [side * spread, y - 0.005, z - 0.064], [0.058 * size, 0.078 * size, 0.036 * size], 14);
+        addSphere(parent, glintMat, [side * spread - 0.018, y + 0.032, z - 0.099], [0.018 * size, 0.018 * size, 0.012 * size], 10);
+      });
+    }
+
+    function addBow(parent, material, y, z) {
+      addSphere(parent, material, [-0.11, y, z], [0.13, 0.09, 0.06], 16);
+      addSphere(parent, material, [0.11, y, z], [0.13, 0.09, 0.06], 16);
+      addSphere(parent, material, [0, y, z - 0.025], [0.065, 0.075, 0.065], 14);
+    }
+
+    function addTie(parent, material, y, z) {
+      addSphere(parent, material, [0, y + 0.13, z], [0.065, 0.065, 0.05], 14);
+      addPart(parent, new THREE.ConeGeometry(0.085, 0.28, 4), material, [0, y - 0.04, z], [1, 1, 0.4], [0, 0, Math.PI]);
     }
 
     function buildAnimalAgent(agent) {
@@ -1849,85 +1853,146 @@
       root.position.set(agent.idlePos.x, 0, agent.idlePos.z);
       root.rotation.y = Math.PI;
 
-      const furMat = new THREE.MeshStandardMaterial({ color: agent.furColor, roughness: 0.68 });
-      const snoutMat = new THREE.MeshStandardMaterial({ color: agent.snoutColor, roughness: 0.72 });
-      const accentMat = new THREE.MeshStandardMaterial({
-        color: agent.colorHex,
-        emissive: agent.colorHex,
-        emissiveIntensity: 0.18,
-        roughness: 0.52
-      });
-      const shoeMat = new THREE.MeshStandardMaterial({ color: 0x172033, roughness: 0.62 });
+      const furMat = new THREE.MeshStandardMaterial({ color: agent.furColor, roughness: 0.64 });
+      const snoutMat = new THREE.MeshStandardMaterial({ color: agent.snoutColor, roughness: 0.7 });
+      const accentMat = new THREE.MeshStandardMaterial({ color: agent.colorHex, roughness: 0.5, emissive: agent.colorHex, emissiveIntensity: 0.12 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.55 });
+      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xfffaf4, roughness: 0.72 });
+      const glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.35, metalness: 0.25 });
+      const orangeMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.58 });
+      const pinkMat = new THREE.MeshStandardMaterial({ color: 0xfda4af, roughness: 0.62 });
 
-      // 柔和接地陰影，令懸浮角色卡仍然有站喺地上嘅感覺。
-      const contactShadow = new THREE.Mesh(
-        new THREE.CircleGeometry(0.62, 32),
-        new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.24, depthWrite: false })
-      );
-      contactShadow.rotation.x = -Math.PI / 2;
-      contactShadow.scale.set(1, 0.58, 1);
-      contactShadow.position.set(0, 0.018, 0.02);
-      root.add(contactShadow);
-
-      const footGeo = new THREE.SphereGeometry(0.18, 16, 12);
-      const leftLeg = new THREE.Mesh(footGeo, shoeMat);
-      leftLeg.scale.set(1.18, 0.72, 1.45);
-      leftLeg.position.set(-0.28, 0.13, -0.02);
-      root.add(leftLeg);
-      const rightLeg = new THREE.Mesh(footGeo, shoeMat);
-      rightLeg.scale.set(1.18, 0.72, 1.45);
-      rightLeg.position.set(0.28, 0.13, -0.02);
-      root.add(rightLeg);
+      const legMat = agent.animal === 'penguin' ? orangeMat : darkMat;
+      const leftLeg = addSphere(root, legMat, [-0.2, 0.21, -0.02], [0.17, 0.24, 0.21], 16);
+      const rightLeg = addSphere(root, legMat, [0.2, 0.21, -0.02], [0.17, 0.24, 0.21], 16);
 
       const torsoGroup = new THREE.Group();
       torsoGroup.position.set(0, 0.5, 0);
       root.add(torsoGroup);
 
-      const characterKey = agent.animal;
-      const frontTexture = loadCharacterTexture(`assets/characters/${characterKey}-front.png`);
-      const backTexture = loadCharacterTexture(`assets/characters/${characterKey}-back.png`);
-      const cardMaterial = new THREE.SpriteMaterial({
-        map: frontTexture,
-        transparent: true,
-        opacity: 0,
-        alphaTest: 0.08,
-        depthWrite: true
-      });
-      const characterSprite = new THREE.Sprite(cardMaterial);
-      characterSprite.scale.set(1.72, 1.72, 1);
-      characterSprite.position.set(0, 0.72, 0);
-      torsoGroup.add(characterSprite);
+      addSphere(torsoGroup, furMat, [0, 0.36, 0], [0.42, 0.46, 0.33], 22);
+      addSphere(torsoGroup, snoutMat, [0, 0.38, -0.265], [0.27, 0.34, 0.09], 18);
 
-      const handGeo = new THREE.SphereGeometry(0.105, 16, 12);
-      const cuffGeo = new THREE.CylinderGeometry(0.075, 0.085, 0.09, 12);
-
+      const armMat = furMat;
       const leftArmPivot = new THREE.Group();
-      leftArmPivot.position.set(-0.88, 0.64, 0);
-      const leftHand = new THREE.Mesh(handGeo, snoutMat);
-      leftHand.position.y = -0.11;
-      leftHand.scale.set(1, 0.9, 0.85);
-      const leftCuff = new THREE.Mesh(cuffGeo, accentMat);
-      leftCuff.position.y = 0.02;
-      leftCuff.rotation.z = Math.PI / 2;
-      leftArmPivot.add(leftCuff, leftHand);
+      leftArmPivot.position.set(-0.47, 0.56, 0);
+      addSphere(leftArmPivot, armMat, [0, -0.2, -0.01], [0.16, 0.27, 0.16], 16);
       torsoGroup.add(leftArmPivot);
-
       const rightArmPivot = new THREE.Group();
-      rightArmPivot.position.set(0.88, 0.64, 0);
-      const rightHand = new THREE.Mesh(handGeo, snoutMat);
-      rightHand.position.y = -0.11;
-      rightHand.scale.set(1, 0.9, 0.85);
-      const rightCuff = new THREE.Mesh(cuffGeo, accentMat);
-      rightCuff.position.y = 0.02;
-      rightCuff.rotation.z = Math.PI / 2;
-      rightArmPivot.add(rightCuff, rightHand);
+      rightArmPivot.position.set(0.47, 0.56, 0);
+      addSphere(rightArmPivot, armMat, [0, -0.2, -0.01], [0.16, 0.27, 0.16], 16);
       torsoGroup.add(rightArmPivot);
 
-      characterSprite.userData.agentId = agent.id;
-      clickableMeshes.push(characterSprite);
+      if (agent.animal === 'fox') {
+        addSphere(torsoGroup, furMat, [0, 1.02, 0], [0.58, 0.54, 0.5], 24);
+        [-1, 1].forEach(side => {
+          addSphere(torsoGroup, snoutMat, [side * 0.15, 0.94, -0.42], [0.24, 0.19, 0.14], 16);
+          addPart(torsoGroup, new THREE.ConeGeometry(0.17, 0.35, 5), furMat, [side * 0.34, 1.51, 0], [1, 1, 0.8], [0, 0, -side * 0.17]);
+          addPart(torsoGroup, new THREE.ConeGeometry(0.09, 0.21, 5), snoutMat, [side * 0.34, 1.48, -0.09], [1, 1, 0.72], [0, 0, -side * 0.17]);
+        });
+        addEyeSet(torsoGroup, 1.14, -0.435, 0.19, 1.0, whiteMat, darkMat, glintMat);
+        addSphere(torsoGroup, darkMat, [0, 1.0, -0.59], [0.085, 0.065, 0.055], 14);
+        addSphere(torsoGroup, furMat, [0.57, 0.44, 0.2], [0.18, 0.42, 0.18], 16).rotation.z = -0.58;
+        addSphere(torsoGroup, snoutMat, [0.75, 0.69, 0.16], [0.135, 0.2, 0.135], 16);
+        addTie(torsoGroup, goldMat, 0.45, -0.335);
+      } else if (agent.animal === 'owl') {
+        const deepPurple = new THREE.MeshStandardMaterial({ color: 0x6d28d9, roughness: 0.62 });
+        addSphere(torsoGroup, furMat, [0, 1.04, 0], [0.6, 0.52, 0.5], 24);
+        [-1, 1].forEach(side => {
+          addPart(torsoGroup, new THREE.ConeGeometry(0.13, 0.26, 5), deepPurple, [side * 0.39, 1.49, 0], [1, 1, 0.82], [0, 0, -side * 0.22]);
+          addSphere(torsoGroup, snoutMat, [side * 0.18, 1.09, -0.43], [0.23, 0.25, 0.08], 18);
+          addPart(torsoGroup, new THREE.TorusGeometry(0.17, 0.018, 8, 24), goldMat, [side * 0.18, 1.09, -0.535]);
+        });
+        addEyeSet(torsoGroup, 1.09, -0.51, 0.18, 0.85, whiteMat, darkMat, glintMat);
+        addPart(torsoGroup, new THREE.ConeGeometry(0.1, 0.24, 8), orangeMat, [0, 0.94, -0.57], [1, 1, 1], [-Math.PI / 2, 0, 0]);
+        addSphere(torsoGroup, deepPurple, [-0.46, 0.45, 0.04], [0.17, 0.36, 0.25], 16).rotation.z = -0.25;
+        addSphere(torsoGroup, deepPurple, [0.46, 0.45, 0.04], [0.17, 0.36, 0.25], 16).rotation.z = 0.25;
+      } else if (agent.animal === 'cat') {
+        addSphere(torsoGroup, furMat, [0, 1.04, 0], [0.56, 0.52, 0.48], 24);
+        [-1, 1].forEach(side => {
+          addPart(torsoGroup, new THREE.ConeGeometry(0.16, 0.34, 5), furMat, [side * 0.34, 1.49, 0], [1, 1, 0.78], [0, 0, -side * 0.15]);
+          addPart(torsoGroup, new THREE.ConeGeometry(0.085, 0.21, 5), pinkMat, [side * 0.34, 1.47, -0.08], [1, 1, 0.72], [0, 0, -side * 0.15]);
+          addSphere(torsoGroup, snoutMat, [side * 0.1, 0.95, -0.43], [0.17, 0.15, 0.13], 16);
+          [0.92, 0.99, 1.06].forEach((wy, idx) => {
+            addPart(torsoGroup, new THREE.CylinderGeometry(0.008, 0.008, 0.32, 6), whiteMat, [side * 0.5, wy, -0.39], [1, 1, 1], [0, 0, Math.PI / 2 + side * (idx - 1) * 0.08]);
+          });
+        });
+        addEyeSet(torsoGroup, 1.14, -0.44, 0.19, 1.02, whiteMat, darkMat, glintMat);
+        addSphere(torsoGroup, pinkMat, [0, 1.0, -0.565], [0.06, 0.05, 0.04], 14);
+        addSphere(torsoGroup, furMat, [0.49, 0.31, 0.24], [0.14, 0.21, 0.14], 16).rotation.z = -0.55;
+        addSphere(torsoGroup, furMat, [0.62, 0.48, 0.2], [0.14, 0.2, 0.14], 16).rotation.z = 0.25;
+        addSphere(torsoGroup, furMat, [0.55, 0.67, 0.18], [0.13, 0.18, 0.13], 16);
+        addBow(torsoGroup, accentMat, 0.62, -0.345);
+      } else if (agent.animal === 'beaver') {
+        addSphere(torsoGroup, furMat, [0, 1.02, 0], [0.58, 0.5, 0.48], 24);
+        [-1, 1].forEach(side => {
+          addSphere(torsoGroup, furMat, [side * 0.43, 1.36, 0], [0.16, 0.16, 0.11], 16);
+          addSphere(torsoGroup, snoutMat, [side * 0.43, 1.36, -0.085], [0.09, 0.09, 0.05], 14);
+          addSphere(torsoGroup, snoutMat, [side * 0.13, 0.94, -0.44], [0.22, 0.18, 0.15], 16);
+        });
+        addEyeSet(torsoGroup, 1.14, -0.435, 0.2, 0.9, whiteMat, darkMat, glintMat);
+        addSphere(torsoGroup, darkMat, [0, 1.01, -0.605], [0.09, 0.065, 0.05], 14);
+        addPart(torsoGroup, new THREE.BoxGeometry(0.09, 0.13, 0.04), whiteMat, [-0.048, 0.84, -0.575]);
+        addPart(torsoGroup, new THREE.BoxGeometry(0.09, 0.13, 0.04), whiteMat, [0.048, 0.84, -0.575]);
+        addSphere(torsoGroup, new THREE.MeshStandardMaterial({ color: 0x5b2d17, roughness: 0.68 }), [0.62, 0.18, 0.22], [0.3, 0.1, 0.48], 18).rotation.z = -0.22;
+        addBow(torsoGroup, accentMat, 0.63, -0.345);
+      } else if (agent.animal === 'bear') {
+        addSphere(torsoGroup, furMat, [0, 1.05, 0], [0.62, 0.55, 0.54], 24);
+        [-1, 1].forEach(side => {
+          addSphere(torsoGroup, furMat, [side * 0.45, 1.43, 0], [0.18, 0.18, 0.13], 16);
+          addSphere(torsoGroup, snoutMat, [side * 0.45, 1.43, -0.1], [0.1, 0.1, 0.06], 14);
+        });
+        addSphere(torsoGroup, snoutMat, [0, 0.95, -0.47], [0.28, 0.23, 0.16], 18);
+        addEyeSet(torsoGroup, 1.16, -0.49, 0.21, 0.95, whiteMat, darkMat, glintMat);
+        addSphere(torsoGroup, darkMat, [0, 1.03, -0.64], [0.11, 0.08, 0.06], 14);
+        addBow(torsoGroup, accentMat, 0.62, -0.345);
+      } else if (agent.animal === 'penguin') {
+        addSphere(torsoGroup, furMat, [0, 1.06, 0], [0.52, 0.48, 0.46], 24);
+        [-1, 1].forEach(side => {
+          addSphere(torsoGroup, whiteMat, [side * 0.15, 1.1, -0.39], [0.2, 0.25, 0.08], 18);
+          addSphere(torsoGroup, darkMat, [side * 0.15, 1.12, -0.485], [0.055, 0.075, 0.035], 14);
+          addSphere(torsoGroup, glintMat, [side * 0.15 - 0.018, 1.15, -0.515], [0.018, 0.018, 0.012], 10);
+        });
+        addSphere(torsoGroup, whiteMat, [0, 1.0, -0.4], [0.24, 0.16, 0.08], 18);
+        addPart(torsoGroup, new THREE.ConeGeometry(0.09, 0.22, 8), orangeMat, [0, 0.95, -0.53], [1, 1, 1], [-Math.PI / 2, 0, 0]);
+        addBow(torsoGroup, accentMat, 0.63, -0.35);
+      } else if (agent.animal === 'shiba') {
+        addSphere(torsoGroup, furMat, [0, 1.05, 0], [0.57, 0.52, 0.49], 24);
+        [-1, 1].forEach(side => {
+          addPart(torsoGroup, new THREE.ConeGeometry(0.16, 0.33, 5), furMat, [side * 0.33, 1.5, 0], [1, 1, 0.78], [0, 0, -side * 0.14]);
+          addPart(torsoGroup, new THREE.ConeGeometry(0.085, 0.2, 5), snoutMat, [side * 0.33, 1.48, -0.08], [1, 1, 0.72], [0, 0, -side * 0.14]);
+          addSphere(torsoGroup, snoutMat, [side * 0.14, 0.95, -0.43], [0.19, 0.17, 0.14], 16);
+          addSphere(torsoGroup, snoutMat, [side * 0.2, 1.28, -0.44], [0.065, 0.04, 0.03], 12);
+        });
+        addEyeSet(torsoGroup, 1.14, -0.44, 0.19, 0.94, whiteMat, darkMat, glintMat);
+        addSphere(torsoGroup, darkMat, [0, 1.01, -0.595], [0.08, 0.06, 0.05], 14);
+        addPart(torsoGroup, new THREE.TorusGeometry(0.22, 0.075, 10, 24, Math.PI * 1.55), snoutMat, [0.55, 0.58, 0.2], [1, 1, 1], [0, 0.25, -0.45]);
+        addBow(torsoGroup, accentMat, 0.62, -0.345);
+      } else if (agent.animal === 'peacock') {
+        const featherColors = [0x2563eb, 0x0ea5e9, 0x14b8a6, 0xf59e0b, 0x2563eb];
+        [-0.8, -0.4, 0, 0.4, 0.8].forEach((angle, idx) => {
+          const featherMat = new THREE.MeshStandardMaterial({ color: featherColors[idx], roughness: 0.55 });
+          addSphere(torsoGroup, featherMat, [Math.sin(angle) * 0.34, 0.72 + Math.cos(angle) * 0.25, 0.34], [0.16, 0.48, 0.065], 16).rotation.z = -angle;
+        });
+        addPart(torsoGroup, new THREE.CylinderGeometry(0.17, 0.18, 0.42, 16), furMat, [0, 0.8, 0]);
+        addSphere(torsoGroup, furMat, [0, 1.08, 0], [0.47, 0.43, 0.4], 24);
+        addEyeSet(torsoGroup, 1.13, -0.36, 0.16, 0.85, whiteMat, darkMat, glintMat);
+        addPart(torsoGroup, new THREE.ConeGeometry(0.085, 0.2, 8), orangeMat, [0, 1.04, -0.47], [1, 1, 1], [-Math.PI / 2, 0, 0]);
+        [-1, 0, 1].forEach((offset, idx) => {
+          addPart(torsoGroup, new THREE.CylinderGeometry(0.015, 0.015, 0.2, 6), furMat, [offset * 0.1, 1.57, 0]);
+          addSphere(torsoGroup, new THREE.MeshStandardMaterial({ color: featherColors[(idx + 1) % featherColors.length], roughness: 0.45 }), [offset * 0.1, 1.69, 0], [0.055, 0.07, 0.055], 12);
+        });
+        addBow(torsoGroup, accentMat, 0.63, -0.345);
+      }
 
+      root.traverse(obj => {
+        if (!obj.isMesh) return;
+        obj.userData.agentId = agent.id;
+        clickableMeshes.push(obj);
+      });
       scene.add(root);
-      return { root, torsoGroup, leftLeg, rightLeg, leftArmPivot, rightArmPivot, characterSprite, frontTexture, backTexture };
+      return { root, torsoGroup, leftLeg, rightLeg, leftArmPivot, rightArmPivot };
     }
 
     function initScene() {
@@ -2121,7 +2186,6 @@
           desk.screenMat.emissiveIntensity = THREE.MathUtils.lerp(desk.screenMat.emissiveIntensity, 0.55, dt * 4);
           desk.screenLight.intensity = THREE.MathUtils.lerp(desk.screenLight.intensity, 0.5, dt * 4);
         }
-        updateCharacterSprite(robot);
       });
 
       if (controls) controls.update();
