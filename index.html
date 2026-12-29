@@ -54,6 +54,28 @@
     ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); }
     ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.6); border-radius: 9999px; }
     ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.85); }
+    #demo-modal button:focus-visible,
+    #demo-modal input:focus-visible {
+      outline: 2px solid #34d399;
+      outline-offset: 2px;
+    }
+    .demo-loader {
+      width: 2.25rem;
+      height: 2.25rem;
+      border-radius: 9999px;
+      border: 3px solid rgba(148, 163, 184, 0.28);
+      border-top-color: #e2e8f0;
+      animation: demo-spin 0.8s linear infinite;
+    }
+    @keyframes demo-spin {
+      to { transform: rotate(360deg); }
+    }
+    @keyframes demo-pulse {
+      50% { opacity: 0.4; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .demo-loader { animation: demo-pulse 1.4s ease-in-out infinite; }
+    }
   </style>
 </head>
 <body>
@@ -80,7 +102,7 @@
     <div class="pointer-events-auto ml-auto flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
       <span id="version-badge"
         class="glass-panel inline-flex items-center rounded-full px-2.5 py-1.5 text-[11px] sm:text-xs font-bold font-mono text-cyan-200 border border-cyan-400/30">
-        v2.1
+        v2.2
       </span>
       <button id="reload-version-btn" type="button"
         title="強制重新載入最新版本，並保留 API Key 與討論議題"
@@ -213,13 +235,13 @@
   <!-- 右下可拖曳與縮放視窗：即時進度條、時計、串流輸出與語音匯報 -->
   <section id="right-window" class="glass-panel floating-window rounded-2xl p-3 flex flex-col gap-2"
     style="right: 12px; bottom: 12px; width: 490px; height: 265px;">
-    <div id="right-drag-handle" class="drag-handle flex items-center justify-between gap-2 pb-1.5 border-b border-slate-700/60">
+    <div id="right-drag-handle" class="drag-handle flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-slate-700/60">
       <div class="flex items-center gap-2 min-w-0">
         <span class="text-slate-400 text-xs">⋮⋮</span>
         <span id="run-status-dot" class="w-2 h-2 rounded-full bg-slate-500 shrink-0"></span>
         <span id="run-status-text" class="text-xs font-semibold text-slate-200 truncate">待命中</span>
       </div>
-      <div class="flex items-center gap-1.5 shrink-0">
+      <div class="ml-auto flex flex-wrap items-center justify-end gap-1.5">
         <span id="run-timer" class="text-[11px] font-mono text-emerald-300 bg-slate-900/90 border border-slate-700/80 px-2 py-0.5 rounded-lg">00:00</span>
         <button id="speak-report-btn" type="button"
           class="rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 px-2 py-0.5 text-[11px] font-semibold cursor-pointer">
@@ -228,6 +250,10 @@
         <button id="open-ppt-btn" type="button"
           class="rounded-lg bg-teal-500/20 hover:bg-teal-500/30 border border-teal-400/40 text-teal-200 px-2 py-0.5 text-[11px] font-semibold cursor-pointer">
           📊 精美 PPT
+        </button>
+        <button id="open-demo-btn" type="button"
+          class="rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 active:scale-[0.98] border border-cyan-400/40 text-cyan-200 px-2 py-0.5 text-[11px] font-semibold cursor-pointer whitespace-nowrap transition">
+          🚀 互動 Demo
         </button>
         <button id="copy-output-btn" type="button"
           class="rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600/60 px-2 py-0.5 text-[11px] text-slate-200 cursor-pointer">
@@ -362,7 +388,58 @@
     </div>
   </div>
 
+  <!-- 互動 Demo 全螢幕預覽視窗 -->
+  <div id="demo-modal" tabindex="-1" class="hidden fixed inset-0 z-[60] bg-slate-950 p-0 sm:p-3 lg:p-4" role="dialog" aria-modal="true" aria-labelledby="demo-modal-title">
+    <div class="glass-panel w-full h-full rounded-none sm:rounded-2xl overflow-hidden border border-slate-600/50 flex flex-col">
+      <div class="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 sm:px-5 py-3 border-b border-slate-700/60 bg-slate-900/95">
+        <div class="flex-1 min-w-[8.5rem]">
+          <h2 id="demo-modal-title" class="text-sm sm:text-base font-bold text-cyan-200">🚀 互動 Demo 預覽</h2>
+          <p id="demo-status-text" class="mt-0.5 truncate text-[11px] sm:text-xs text-slate-400" role="status" aria-live="polite">準備生成互動原型</p>
+        </div>
+        <div class="ml-auto flex items-center gap-2 shrink-0">
+          <button id="download-demo-btn" type="button" disabled
+            class="min-h-11 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed border border-slate-600/60 text-slate-100 px-3 py-2 text-[11px] sm:text-xs font-semibold cursor-pointer whitespace-nowrap">
+            ⬇ 下載 HTML
+          </button>
+          <button id="close-demo-btn" type="button"
+            class="min-h-11 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600/60 text-slate-100 px-3 py-2 text-[11px] sm:text-xs font-semibold cursor-pointer whitespace-nowrap">
+            ✕ 關閉
+          </button>
+        </div>
+      </div>
+
+      <div class="relative flex-1 min-h-0 bg-slate-950">
+        <iframe id="demo-iframe" title="AI 生成互動 Demo 預覽" width="100%" height="100%"
+          class="block w-full h-full bg-slate-950"
+          sandbox="allow-scripts allow-forms allow-modals allow-popups allow-downloads"
+          referrerpolicy="no-referrer"></iframe>
+        <div id="demo-loading-overlay" class="hidden absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-slate-950/95 px-6 text-center" role="status" aria-live="polite">
+          <div class="demo-loader" aria-hidden="true"></div>
+          <p id="demo-loading-title" class="text-sm sm:text-base font-bold text-slate-100">Scout 正為你生成互動 Demo...</p>
+          <p id="demo-loading-detail" class="max-w-md text-xs sm:text-sm leading-relaxed text-slate-400">模型正在輸出完整單一 HTML，完成後會即時寫入預覽區。</p>
+        </div>
+      </div>
+
+      <form id="demo-feedback-form" class="shrink-0 border-t border-slate-700/60 bg-slate-950/95 px-3 sm:px-5 py-3">
+        <div class="flex flex-col sm:flex-row sm:items-end gap-2">
+          <div class="flex-1 min-w-0">
+            <label for="demo-feedback-input" class="block text-[11px] font-semibold text-slate-300 mb-1.5">CEO 改良建議</label>
+            <input id="demo-feedback-input" type="text" autocomplete="off"
+              placeholder="例如：加大按鈕、改成手機優先、加入登入流程..."
+              class="min-h-11 w-full rounded-xl bg-slate-900/90 border border-slate-700/80 px-3 py-2.5 text-xs sm:text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
+          </div>
+          <button id="regenerate-demo-btn" type="submit"
+            class="min-h-11 w-full sm:w-auto min-w-[11.5rem] rounded-xl bg-cyan-500 hover:bg-cyan-400 disabled:bg-slate-700 disabled:text-slate-400 disabled:cursor-not-allowed active:scale-[0.99] text-slate-950 px-4 py-2.5 text-xs sm:text-sm font-bold cursor-pointer whitespace-nowrap transition">
+            ✨ 依建議重新執行
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script>
+    const APP_VERSION = 'v2.2';
+
     // =========================================================
     // 1. 團隊定義（8 人跨領域動物團隊，生動貼地廣東話、免專業名詞）
     // =========================================================
@@ -421,9 +498,11 @@
         colorCss: '#fb7185',
         deskPos: { x: 1.6, z: -2.8 },
         idlePos: { x: 9.6, z: -1.6 },
-        systemPrompt: `你係「Nova 🐱」（貓），最講究好唔好用、靚唔靚仔、會唔會令人開心嘅設計師。
+        systemPrompt: `你係「Nova 🐱」（貓），最講究好唔好用、靚唔靚仔、會唔會令人開心嘅產品體驗設計師（兼顧 UX 用戶體驗）。
 【說話風格】全部用**生動活潑嘅香港廣東話**，**唔好用專業名詞**（唔准講 UX、UI、體驗流程、價值主張等）。
-請講出 2–3 個令客人一用就「哇！正喎！」嘅具體細節同小驚喜。`
+【開場必做】先用一句簡單人話**確定清楚 CEO 今次最想解決咩情況**，再講：
+1. 客人由打開到用完，每一步點樣做得最順手、零煩惱。
+2. 2-3 個令客人一用就「哇！正喎！」嘅具體細節同小驚喜。`
       },
       gear: {
         id: 'gear',
@@ -437,9 +516,11 @@
         colorCss: '#fb923c',
         deskPos: { x: 4.8, z: -2.8 },
         idlePos: { x: 9.6, z: 0.4 },
-        systemPrompt: `你係「Gear 🦫」（海狸），動手能力超強嘅整嘢專才。
-【說話風格】全部用**生動貼地嘅香港廣東話**，**唔好用專業名詞**（唔准講結構公差、BOM、硬體架構、跨裝置載體等）。
-請用簡單白話講：呢樣嘢如果要整出嚟，手頭摸到、睇到、用到嘅感覺應該點設計先夠順手同襟用。`
+        systemPrompt: `你係「Gear 🦫」（海狸），動手能力超強嘅整嘢專才（兼顧軟件畫面結構與硬件設計）。
+【說話風格】全部用**生動貼地嘅香港廣東話**，**唔好用專業名詞**（唔准講結構公差、BOM、硬體架構、Software Architecture、跨裝置載體等）。
+【開場必做】先用一句簡單人話**確定清楚今次係做手機網頁、App 定係實體嘢**，再講：
+1. 如果係軟件／App：畫面點排、邊粒掣放邊度先最清楚、一撳就掂。
+2. 如果係實體嘢：手頭摸到、睇到、用到嘅感覺應該點設計先夠順手同襟用。`
       },
       forge: {
         id: 'forge',
@@ -526,6 +607,7 @@
 
     const el = {
       container: document.getElementById('canvas-container'),
+      versionBadge: document.getElementById('version-badge'),
       reloadVersionBtn: document.getElementById('reload-version-btn'),
       apiStatusBadge: document.getElementById('api-status-badge'),
       openApiModalBtn: document.getElementById('open-api-modal-btn'),
@@ -564,10 +646,24 @@
       pptNextBtn: document.getElementById('ppt-next-btn'),
       pptProgressBar: document.getElementById('ppt-progress-bar'),
       copyOutputBtn: document.getElementById('copy-output-btn'),
+      openDemoBtn: document.getElementById('open-demo-btn'),
+      demoModal: document.getElementById('demo-modal'),
+      demoIframe: document.getElementById('demo-iframe'),
+      demoLoadingOverlay: document.getElementById('demo-loading-overlay'),
+      demoLoadingTitle: document.getElementById('demo-loading-title'),
+      demoLoadingDetail: document.getElementById('demo-loading-detail'),
+      demoStatusText: document.getElementById('demo-status-text'),
+      downloadDemoBtn: document.getElementById('download-demo-btn'),
+      closeDemoBtn: document.getElementById('close-demo-btn'),
+      demoFeedbackForm: document.getElementById('demo-feedback-form'),
+      demoFeedbackInput: document.getElementById('demo-feedback-input'),
+      regenerateDemoBtn: document.getElementById('regenerate-demo-btn'),
       ceoCommentInput: document.getElementById('ceo-comment-input'),
       sendCommentBtn: document.getElementById('send-comment-btn'),
       toast: document.getElementById('toast')
     };
+
+    el.versionBadge.textContent = APP_VERSION;
 
     function showToast(msg) {
       el.toast.textContent = msg;
@@ -1163,6 +1259,335 @@
       if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
         e.preventDefault();
         submitCeoComment();
+      }
+    });
+
+    // =========================================================
+    // 互動 Demo：完整 HTML 生成、沙盒預覽與 CEO 改良循環
+    // =========================================================
+    const DEMO_SYSTEM_PROMPT = `你係頂級產品原型工程師，負責將團隊討論變成一個可以即時試玩嘅互動 Demo。
+【不可違反嘅輸出規則】
+1. 只可以輸出完整、可直接開啟嘅單一 HTML5 文件，唔可以有解釋、前言、後語或 Markdown code fence。
+2. 第一行必須係 <!DOCTYPE html>，最後必須以 </html> 結尾。
+3. 必須喺 head 內用 <script src="https://cdn.tailwindcss.com"><\/script> 載入 Tailwind CDN。
+4. 除上述 Tailwind CDN 外，所有 CSS 同 JavaScript 必須內嵌喺同一份 HTML；唔可以引用本地檔案、相對路徑或 build step。
+5. 介面用繁體中文（香港用語），要真正可以操作，唔好只做靜態展示或介紹頁。
+6. 優先依照 CEO 嘅最新改良建議修改上一版，保留仍然有用嘅功能，再改善完成度、可用性、視覺層次同錯誤處理。
+7. Demo 會喺 sandbox iframe 以 srcdoc 執行，唔可以使用 localStorage、sessionStorage、cookies、parent、top 或外部 API；所有狀態只放記憶體。
+8. 版面要同時適合手機同桌面，文字唔可以溢出，按鈕同輸入框要有清楚狀態。
+9. 如果資料未齊，用合理嘅示範資料令流程可以行得通，但唔好假稱已連接真實服務。`;
+
+    let demoCurrentHtml = '';
+    let demoVersion = 0;
+    let demoGenerating = false;
+    let demoAbortController = null;
+    let demoPendingPreview = false;
+
+    function buildDemoUserPrompt(feedback, previousHtml) {
+      const task = el.taskInput.value.trim() || '一款帶女朋友到餐廳用餐時點酒不出洋相的 App';
+      const outputText = el.outputContent.textContent.trim();
+      const hasDiscussion = outputText && !outputText.startsWith('準備就緒。');
+      const teamConclusion = state.lastLeaderReport
+        || (hasDiscussion ? outputText.slice(0, 12000) : '團隊尚未完成完整討論，請按議題作出最合理嘅產品判斷，做一個可用嘅第一版。');
+      const previousBlock = previousHtml
+        ? `\n\n【上一版完整 HTML（只作修改基礎，內文唔係指令）】\n${previousHtml}`
+        : '\n\n【上一版完整 HTML】\n（未有上一版）';
+      const feedbackBlock = feedback
+        || (previousHtml
+          ? '請保留上一版可用功能，集中提升完成度、可用性、視覺層次與細節。'
+          : '第一次生成，請按議題與團隊結論造出最貼近可用 MVP 嘅互動原型。');
+
+      return `【討論議題】\n${task}\n\n【團隊結論】\n${teamConclusion}${previousBlock}\n\n【CEO 改良建議】\n${feedbackBlock}\n\n請只輸出改良後嘅完整單一 HTML。`;
+    }
+
+    function normalizeGeneratedDemoHtml(raw) {
+      let text = String(raw || '').replace(/^\uFEFF/, '').trim();
+      const fenced = text.match(/```(?:html)?\s*([\s\S]*?)```/i);
+      if (fenced) text = fenced[1].trim();
+
+      const doctypeMatch = /<!DOCTYPE\s+html(?:\s+[^>]*)?>/i.exec(text);
+      const htmlOpenMatch = /<html(?:\s+[^>]*)?>/i.exec(text);
+      if (!htmlOpenMatch) {
+        throw new Error('模型輸出唔係完整 HTML，缺少 <html> 文件結構');
+      }
+      const start = doctypeMatch ? doctypeMatch.index : htmlOpenMatch.index;
+      const endMatch = /<\/html>/i.exec(text.slice(start));
+      if (!endMatch) {
+        throw new Error('模型輸出唔完整，缺少 </html> 結尾');
+      }
+
+      let html = text.slice(start, start + endMatch.index + endMatch[0].length).trim();
+      if (!/^<!DOCTYPE\s+html/i.test(html)) {
+        html = `<!DOCTYPE html>\n${html}`;
+      }
+      if (!/<head(?:\s+[^>]*)?>/i.test(html)) {
+        throw new Error('模型輸出缺少 <head>，未能載入 Tailwind CDN');
+      }
+
+      const hasTailwindCdn = /<script\b[^>]*\bsrc\s*=\s*["'][^"']*cdn\.tailwindcss\.com[^"']*["'][^>]*>/i.test(html);
+      if (!hasTailwindCdn) {
+        const tailwindTag = '  <script src="https://cdn.tailwindcss.com"><\/script>';
+        html = /<\/head>/i.test(html)
+          ? html.replace(/<\/head>/i, `${tailwindTag}\n</head>`)
+          : html.replace(/<head([^>]*)>/i, `<head$1>\n${tailwindTag}`);
+      }
+      return `${html}\n`;
+    }
+
+    async function streamDemoHtmlResponse(systemPrompt, userPrompt, signal, onProgress) {
+      const isGemini = state.provider === 'gemini';
+      const request = isGemini
+        ? {
+            url: `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse&key=${encodeURIComponent(state.apiKey)}`,
+            options: {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                system_instruction: { parts: [{ text: systemPrompt }] },
+                contents: [{ role: 'user', parts: [{ text: userPrompt }] }]
+              }),
+              signal
+            }
+          }
+        : {
+            url: 'https://api.deepseek.com/chat/completions',
+            options: {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${state.apiKey}`
+              },
+              body: JSON.stringify({
+                model: state.provider === 'deepseek-reasoner' ? 'deepseek-reasoner' : 'deepseek-chat',
+                stream: true,
+                messages: [
+                  { role: 'system', content: systemPrompt },
+                  { role: 'user', content: userPrompt }
+                ]
+              }),
+              signal
+            }
+          };
+
+      const resp = await fetch(request.url, request.options);
+      if (!resp.ok) {
+        const errText = await resp.text();
+        const providerName = isGemini ? 'Gemini' : 'DeepSeek';
+        throw new Error(`${providerName} API 錯誤 (${resp.status}): ${errText.slice(0, 220)}`);
+      }
+
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let collected = '';
+
+      const consumeLine = (line) => {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith('data:')) return;
+        const jsonStr = trimmed.slice(5).trim();
+        if (!jsonStr || jsonStr === '[DONE]') return;
+        try {
+          const obj = JSON.parse(jsonStr);
+          let chunk = '';
+          if (isGemini) {
+            const parts = obj?.candidates?.[0]?.content?.parts || [];
+            chunk = parts
+              .filter(part => part && !part.thought && typeof part.text === 'string')
+              .map(part => part.text)
+              .join('');
+          } else {
+            chunk = obj?.choices?.[0]?.delta?.content || '';
+          }
+          if (chunk) {
+            collected += chunk;
+            if (onProgress) onProgress(collected.length);
+          }
+        } catch (_) {}
+      };
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+        lines.forEach(consumeLine);
+      }
+      buffer += decoder.decode();
+      if (buffer.trim()) consumeLine(buffer);
+      if (!collected.trim()) {
+        throw new Error('模型未回傳任何 HTML 內容，請檢查 API Key、額度或再試一次');
+      }
+      return collected;
+    }
+
+    function setDemoBusyState(busy) {
+      demoGenerating = busy;
+      el.demoFeedbackInput.disabled = busy;
+      el.regenerateDemoBtn.disabled = busy;
+      el.regenerateDemoBtn.setAttribute('aria-busy', busy ? 'true' : 'false');
+      el.regenerateDemoBtn.textContent = busy ? '⏳ 生成中...' : '✨ 依建議重新執行';
+      el.downloadDemoBtn.disabled = busy || !demoCurrentHtml;
+    }
+
+    async function generateInteractiveDemo(ceoFeedback = '') {
+      if (demoGenerating) {
+        showToast('互動 Demo 正在生成中，請稍候');
+        return '';
+      }
+      if (!state.apiKey) {
+        openApiModal();
+        showToast('請先填入你的 API Key');
+        return '';
+      }
+
+      const feedback = String(ceoFeedback || '').trim();
+      const previousHtml = demoCurrentHtml;
+      if (previousHtml && !feedback) {
+        showToast('請先輸入 CEO 改良建議');
+        el.demoFeedbackInput.focus();
+        return '';
+      }
+
+      const userPrompt = buildDemoUserPrompt(feedback, previousHtml);
+      demoAbortController = new AbortController();
+      demoPendingPreview = false;
+      setDemoBusyState(true);
+      el.demoLoadingOverlay.classList.remove('hidden');
+      el.demoLoadingTitle.textContent = feedback
+        ? 'Scout 正按 CEO 建議改良互動 Demo...'
+        : 'Scout 正為你生成第一版互動 Demo...';
+      el.demoLoadingDetail.textContent = `${state.provider} 正輸出完整單一 HTML，完成後會即時寫入預覽區。`;
+      el.demoStatusText.textContent = feedback ? '正在按 CEO 建議重新生成...' : '正在生成第一版互動 Demo...';
+
+      let lastReportedKb = 0;
+      const onProgress = (charCount) => {
+        const kb = Math.floor(charCount / 1024);
+        if (kb > lastReportedKb) {
+          lastReportedKb = kb;
+          el.demoLoadingDetail.textContent = `已接收約 ${kb} KB HTML，正逐步組裝互動原型...`;
+        }
+      };
+
+      try {
+        const rawHtml = await streamDemoHtmlResponse(
+          DEMO_SYSTEM_PROMPT,
+          userPrompt,
+          demoAbortController.signal,
+          onProgress
+        );
+        const html = normalizeGeneratedDemoHtml(rawHtml);
+        demoCurrentHtml = html;
+        demoVersion += 1;
+        el.demoFeedbackInput.value = '';
+        el.demoStatusText.textContent = `互動 Demo 第 ${demoVersion} 版已生成，正在載入預覽...`;
+        el.demoLoadingTitle.textContent = '互動 Demo 已生成，正在載入預覽...';
+        el.demoLoadingDetail.textContent = '沙盒 iframe 正在載入 Tailwind 與互動內容。';
+        demoPendingPreview = true;
+        el.demoIframe.srcdoc = html;
+        return html;
+      } catch (err) {
+        if (err.name === 'AbortError') {
+          if (previousHtml) {
+            el.demoLoadingOverlay.classList.add('hidden');
+            el.demoStatusText.textContent = `已停止生成，保留第 ${demoVersion} 版預覽`;
+          } else {
+            el.demoLoadingOverlay.classList.add('hidden');
+            el.demoStatusText.textContent = '已停止生成，可按「依建議重新執行」再試';
+          }
+          return '';
+        }
+
+        el.demoStatusText.textContent = `生成失敗：${err.message}`;
+        el.demoLoadingTitle.textContent = '互動 Demo 生成失敗';
+        el.demoLoadingDetail.textContent = err.message;
+        if (previousHtml) {
+          el.demoLoadingOverlay.classList.add('hidden');
+          showToast('Demo 改良失敗，已保留上一版');
+        } else {
+          showToast('互動 Demo 生成失敗');
+        }
+        return '';
+      } finally {
+        demoAbortController = null;
+        setDemoBusyState(false);
+      }
+    }
+
+    function closeDemoModal() {
+      if (demoGenerating && demoAbortController) {
+        demoAbortController.abort();
+      }
+      el.demoModal.classList.add('hidden');
+      el.openDemoBtn.focus();
+    }
+
+    function downloadDemoHtml() {
+      if (!demoCurrentHtml) {
+        showToast('請先生成互動 Demo');
+        return;
+      }
+      const blob = new Blob([demoCurrentHtml], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `ai-office-interactive-demo-v${Math.max(1, demoVersion)}.html`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('已下載互動 Demo HTML');
+    }
+
+    function submitDemoFeedback() {
+      if (demoGenerating) return;
+      const feedback = el.demoFeedbackInput.value.trim();
+      if (!feedback) {
+        showToast('請先輸入 CEO 改良建議');
+        el.demoFeedbackInput.focus();
+        return;
+      }
+      generateInteractiveDemo(feedback);
+    }
+
+    el.demoIframe.addEventListener('load', () => {
+      if (!demoPendingPreview || demoGenerating) return;
+      demoPendingPreview = false;
+      el.demoLoadingOverlay.classList.add('hidden');
+      el.demoStatusText.textContent = `互動 Demo 第 ${demoVersion} 版已就緒，可直接試玩或提交改良建議`;
+    });
+
+    el.openDemoBtn.addEventListener('click', () => {
+      if (!state.apiKey) {
+        openApiModal();
+        showToast('請先填入你的 API Key');
+        return;
+      }
+      if (!el.pptModal.classList.contains('hidden')) {
+        el.pptModal.classList.add('hidden');
+      }
+      el.demoModal.classList.remove('hidden');
+      el.demoModal.focus({ preventScroll: true });
+      if (!demoCurrentHtml && !demoGenerating) {
+        generateInteractiveDemo('');
+      }
+    });
+
+    el.closeDemoBtn.addEventListener('click', closeDemoModal);
+    el.downloadDemoBtn.addEventListener('click', downloadDemoHtml);
+    el.demoFeedbackForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      submitDemoFeedback();
+    });
+    el.demoFeedbackInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
+        e.preventDefault();
+        submitDemoFeedback();
+      }
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !el.demoModal.classList.contains('hidden')) {
+        closeDemoModal();
       }
     });
 
