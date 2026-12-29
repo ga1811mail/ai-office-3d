@@ -537,6 +537,19 @@
       overflow-wrap: anywhere;
     }
 
+    .completion-note {
+      margin: 12px 0 0;
+      color: #7e9185;
+      font-size: 11px;
+      line-height: 1.65;
+    }
+
+    .completion-note a {
+      color: var(--sage);
+      text-underline-offset: 0.18em;
+      text-decoration-thickness: 1px;
+    }
+
     .footnote {
       margin: 24px 0 0;
       color: #7e9185;
@@ -671,12 +684,16 @@
         <dl class="completion-grid">
           <div class="completion-item"><dt>所用時間</dt><dd id="meta-elapsed">unavailable</dd></div>
           <div class="completion-item"><dt>總 Token 消耗</dt><dd id="meta-total-tokens">unavailable</dd></div>
+          <div class="completion-item"><dt>估算費用（off-peak）</dt><dd id="meta-estimated-cost">unavailable</dd></div>
           <div class="completion-item"><dt>輸入 Tokens</dt><dd id="meta-input-tokens">unavailable</dd></div>
+          <div class="completion-item"><dt>非快取輸入 Tokens</dt><dd id="meta-uncached-input-tokens">unavailable</dd></div>
+          <div class="completion-item"><dt>快取輸入 Tokens</dt><dd id="meta-cached-input-tokens">unavailable</dd></div>
           <div class="completion-item"><dt>輸出 Tokens</dt><dd id="meta-output-tokens">unavailable</dd></div>
           <div class="completion-item"><dt>推理 Tokens</dt><dd id="meta-reasoning-tokens">unavailable</dd></div>
-          <div class="completion-item"><dt>快取輸入 Tokens</dt><dd id="meta-cached-input-tokens">unavailable</dd></div>
+          <div class="completion-item"><dt>使用模型</dt><dd id="meta-model">unavailable</dd></div>
           <div class="completion-item"><dt>完成時間</dt><dd id="meta-completed-at">unavailable</dd></div>
         </dl>
+        <p class="completion-note">費用按 <a href="https://api-docs.deepseek.com/quick_start/pricing/" target="_blank" rel="noopener noreferrer">DeepSeek 官方定價</a>、off-peak 時段及約 1 USD = 7.8 HKD 估算；實際賬單以供應商及信用卡匯率為準。</p>
       </section>
 
       <p class="footnote">示範酒單與酒評資料只供點酒參考；實際年份、評分、獎項與供應情況以酒商及官方資料為準。</p>
@@ -685,13 +702,16 @@
 
   <script>
     const PROJECT_META = {
-      elapsed: '1 小時 3 分',
-      totalTokens: 43678671,
-      inputTokens: 43480566,
-      outputTokens: 198105,
-      reasoningTokens: 82270,
-      cachedInputTokens: 43220864,
-      completedAt: '2026-12-29 22:50 HKT'
+      elapsed: '1 小時 5 分',
+      totalTokens: 51038706,
+      inputTokens: 50829108,
+      cachedInputTokens: 50555904,
+      outputTokens: 209598,
+      reasoningTokens: 87119,
+      estimatedCostUsd: 0.318407112,
+      estimatedCostHkd: 2.4835754736,
+      model: 'DeepSeek-V4.1-Flash-1214',
+      completedAt: '2026-12-29 22:52 HKT'
     };
 
     const WINE_DATA = [
@@ -846,10 +866,19 @@
     function renderProjectMeta() {
       document.getElementById('meta-elapsed').textContent = PROJECT_META.elapsed || 'unavailable';
       document.getElementById('meta-total-tokens').textContent = formatMetaNumber(PROJECT_META.totalTokens);
+      document.getElementById('meta-estimated-cost').textContent =
+        Number.isFinite(PROJECT_META.estimatedCostUsd) && Number.isFinite(PROJECT_META.estimatedCostHkd)
+          ? `US$${PROJECT_META.estimatedCostUsd.toFixed(4)}（約 HK$${PROJECT_META.estimatedCostHkd.toFixed(2)}）`
+          : 'unavailable';
       document.getElementById('meta-input-tokens').textContent = formatMetaNumber(PROJECT_META.inputTokens);
+      document.getElementById('meta-uncached-input-tokens').textContent =
+        Number.isFinite(PROJECT_META.inputTokens) && Number.isFinite(PROJECT_META.cachedInputTokens)
+          ? formatMetaNumber(PROJECT_META.inputTokens - PROJECT_META.cachedInputTokens)
+          : 'unavailable';
+      document.getElementById('meta-cached-input-tokens').textContent = formatMetaNumber(PROJECT_META.cachedInputTokens);
       document.getElementById('meta-output-tokens').textContent = formatMetaNumber(PROJECT_META.outputTokens);
       document.getElementById('meta-reasoning-tokens').textContent = formatMetaNumber(PROJECT_META.reasoningTokens);
-      document.getElementById('meta-cached-input-tokens').textContent = formatMetaNumber(PROJECT_META.cachedInputTokens);
+      document.getElementById('meta-model').textContent = PROJECT_META.model || 'unavailable';
       document.getElementById('meta-completed-at').textContent = PROJECT_META.completedAt || 'unavailable';
     }
 
