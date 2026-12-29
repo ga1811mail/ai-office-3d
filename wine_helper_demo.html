@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="點酒唔慌：按場合、預算和酒評資料，選出一支穩陣又得體的葡萄酒。" />
+  <title>點酒唔慌｜葡萄酒選擇助手</title>
+  <style>
+    :root {
+      --bg: #0c1512;
+      --surface: #13201b;
+      --surface-2: #182a23;
+      --surface-3: #1d3129;
+      --line: rgba(214, 225, 214, 0.13);
+      --line-strong: rgba(214, 225, 214, 0.24);
+      --text: #f3f0e7;
+      --muted: #a8b8ad;
+      --accent: #c86b7a;
+      --accent-strong: #df8996;
+      --accent-ink: #251016;
+      --gold: #e0bd7a;
+      --sage: #9ac2ad;
+      --rose-ink: #edb0b8;
+      --radius: 8px;
+      --page-pad: 20px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { min-width: 320px; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Avenir Next", "PingFang HK", "Noto Sans TC", system-ui, sans-serif;
+      line-height: 1.5;
+    }
+
+    button,
+    input { font: inherit; }
+
+    button { -webkit-tap-highlight-color: transparent; }
+
+    button:focus-visible,
+    input:focus-visible {
+      outline: 2px solid var(--gold);
+      outline-offset: 2px;
+    }
+
+    ::selection {
+      background: rgba(200, 107, 122, 0.35);
+      color: #fff8f9;
+    }
+
+    .page {
+      width: min(1180px, 100%);
+      margin: 0 auto;
+      padding: 28px var(--page-pad) 56px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: clamp(30px, 5vw, 46px);
+      line-height: 1.08;
+      letter-spacing: 0;
+      font-weight: 800;
+    }
+
+    .brand p {
+      margin: 9px 0 0;
+      max-width: 48ch;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .mode-toggle {
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px 8px 10px;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: background 160ms ease, transform 120ms ease;
+      white-space: nowrap;
+    }
+
+    .mode-toggle:hover { background: var(--surface-2); }
+    .mode-toggle:active { transform: scale(0.98); }
+
+    .toggle-track {
+      position: relative;
+      width: 34px;
+      height: 20px;
+      border-radius: 999px;
+      background: #31463d;
+      transition: background 160ms ease;
+    }
+
+    .toggle-thumb {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #dbe6dd;
+      transition: transform 180ms ease;
+    }
+
+    .mode-toggle[aria-pressed="true"] .toggle-track { background: var(--accent); }
+    .mode-toggle[aria-pressed="true"] .toggle-thumb { transform: translateX(14px); }
+
+    .mode-copy {
+      display: grid;
+      text-align: left;
+      line-height: 1.15;
+    }
+
+    .mode-title { font-size: 13px; font-weight: 700; }
+    .mode-state { color: var(--muted); font-size: 11px; margin-top: 2px; }
+
+    .controls {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
+      gap: 18px;
+      padding: 16px;
+      margin-bottom: 16px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+    }
+
+    .control-block { min-width: 0; }
+
+    .control-label {
+      display: block;
+      margin-bottom: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .filter-chip {
+      min-height: 36px;
+      padding: 6px 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+    }
+
+    .filter-chip:hover {
+      color: var(--text);
+      border-color: var(--line-strong);
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .filter-chip[aria-pressed="true"] {
+      background: rgba(200, 107, 122, 0.16);
+      color: #f8d7dc;
+      border-color: rgba(223, 137, 150, 0.42);
+    }
+
+    .filter-chip.category[aria-pressed="true"] {
+      background: rgba(154, 194, 173, 0.14);
+      color: #d7eadf;
+      border-color: rgba(154, 194, 173, 0.38);
+    }
+
+    .budget-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .budget-head .control-label { margin: 0; }
+
+    .budget-value {
+      color: var(--gold);
+      font-size: 14px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .budget-range {
+      width: 100%;
+      height: 28px;
+      margin: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .budget-scale {
+      display: flex;
+      justify-content: space-between;
+      color: #7f9286;
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .selection-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 66px;
+      padding: 13px 16px;
+      margin-bottom: 20px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface-2);
+    }
+
+    .banner-label {
+      margin: 0 0 2px;
+      color: var(--sage);
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .banner-text {
+      margin: 0;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 650;
+    }
+
+    .clear-selection {
+      min-height: 36px;
+      padding: 6px 12px;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius);
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .clear-selection:hover { color: var(--text); background: rgba(255, 255, 255, 0.04); }
+    .clear-selection[hidden] { display: none; }
+
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 0 0 12px;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: 20px;
+      line-height: 1.25;
+      letter-spacing: 0;
+    }
+
+    .result-count {
+      color: var(--muted);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .wine-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    .wine-card {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16);
+      transition: background 160ms ease, border-color 160ms ease;
+    }
+
+    .wine-card:hover {
+      background: #15241e;
+      border-color: var(--line-strong);
+    }
+
+    .wine-card.is-selected {
+      background: var(--surface-3);
+      border-color: rgba(154, 194, 173, 0.3);
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 13px;
+    }
+
+    .type-tag {
+      display: inline-flex;
+      align-items: center;
+      min-height: 25px;
+      padding: 3px 8px;
+      border-radius: var(--radius);
+      background: rgba(255, 255, 255, 0.055);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .price {
+      color: var(--gold);
+      font-size: 14px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .wine-heading h3 {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.3;
+      letter-spacing: 0;
+    }
+
+    .wine-english {
+      margin: 5px 0 0;
+      color: #93a69a;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .wine-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 12px 0 0;
+    }
+
+    .wine-badge {
+      display: inline-flex;
+      align-items: center;
+      max-width: 100%;
+      min-height: 25px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 750;
+      line-height: 1.3;
+      white-space: normal;
+    }
+
+    .badge-origin {
+      background: rgba(154, 194, 173, 0.13);
+      color: #cfe4d8;
+    }
+
+    .badge-parker {
+      background: rgba(224, 189, 122, 0.13);
+      color: #f0d7a7;
+    }
+
+    .badge-award {
+      background: rgba(223, 137, 150, 0.13);
+      color: var(--rose-ink);
+    }
+
+    .wine-summary {
+      margin: 14px 0 0;
+      color: #c9d3cc;
+      font-size: 13px;
+      line-height: 1.65;
+    }
+
+    .gf-line {
+      display: none;
+      margin: 14px 0 0;
+      padding: 10px 12px;
+      border-radius: var(--radius);
+      background: rgba(255, 255, 255, 0.045);
+      color: #e7deda;
+      font-size: 13px;
+      line-height: 1.55;
+      font-weight: 650;
+    }
+
+    .wine-detail {
+      display: grid;
+      gap: 8px;
+      margin: 15px 0 0;
+      padding-top: 13px;
+      border-top: 1px solid var(--line);
+    }
+
+    .detail-row {
+      display: grid;
+      grid-template-columns: 74px minmax(0, 1fr);
+      gap: 8px;
+      margin: 0;
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    .detail-row dt { color: #83978a; }
+    .detail-row dd { margin: 0; color: #c6d1c9; }
+
+    .select-btn {
+      min-height: 42px;
+      width: 100%;
+      margin-top: auto;
+      padding: 9px 14px;
+      border: 1px solid rgba(223, 137, 150, 0.4);
+      border-radius: var(--radius);
+      background: rgba(200, 107, 122, 0.13);
+      color: #f6d6db;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: background 150ms ease, transform 120ms ease;
+    }
+
+    .wine-card .select-btn { margin-top: 16px; }
+
+    .select-btn:hover { background: rgba(200, 107, 122, 0.24); }
+    .select-btn:active { transform: scale(0.99); }
+
+    .wine-card.is-selected .select-btn {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-ink);
+    }
+
+    .empty-state {
+      padding: 42px 20px;
+      text-align: center;
+      border: 1px dashed var(--line-strong);
+      border-radius: var(--radius);
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .empty-state h3 { margin: 0 0 6px; font-size: 17px; }
+    .empty-state p { margin: 0; color: var(--muted); font-size: 13px; }
+    .empty-state[hidden] { display: none; }
+
+    .completion-panel {
+      margin-top: 28px;
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface);
+    }
+
+    .completion-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .completion-head h2 {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.3;
+    }
+
+    .completion-status {
+      display: inline-flex;
+      align-items: center;
+      min-height: 26px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(154, 194, 173, 0.13);
+      color: #d7eadf;
+      font-size: 11px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .completion-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+      gap: 10px;
+      margin: 0;
+    }
+
+    .completion-item {
+      min-width: 0;
+      padding: 12px;
+      border-radius: var(--radius);
+      background: rgba(255, 255, 255, 0.035);
+    }
+
+    .completion-item dt {
+      margin: 0 0 5px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .completion-item dd {
+      margin: 0;
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 800;
+      line-height: 1.35;
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
+    }
+
+    .footnote {
+      margin: 24px 0 0;
+      color: #7e9185;
+      font-size: 11px;
+      line-height: 1.65;
+    }
+
+    body.girlfriend-mode .gf-hide { display: none; }
+
+    body.girlfriend-mode .gf-line { display: block; }
+
+    body.girlfriend-mode .wine-grid {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+      gap: 16px;
+    }
+
+    body.girlfriend-mode .wine-card {
+      padding: 20px;
+      background: #14231d;
+    }
+
+    body.girlfriend-mode .wine-heading h3 { font-size: 19px; }
+
+    body.girlfriend-mode .wine-badges {
+      gap: 5px;
+      margin-top: 11px;
+    }
+
+    body.girlfriend-mode .wine-badge {
+      min-height: 24px;
+      padding: 3px 8px;
+      font-size: 10.5px;
+    }
+
+    body.girlfriend-mode .wine-card .select-btn { margin-top: 16px; }
+
+    @media (max-width: 760px) {
+      .page { padding-top: 20px; }
+      .topbar { align-items: flex-start; }
+      .controls { grid-template-columns: 1fr; }
+      .selection-banner { align-items: flex-start; }
+    }
+
+    @media (max-width: 520px) {
+      :root { --page-pad: 14px; }
+      .topbar { flex-direction: column; gap: 14px; }
+      .mode-toggle { align-self: flex-end; }
+      .wine-grid { grid-template-columns: 1fr; }
+      .selection-banner { flex-direction: column; }
+      .section-head { align-items: flex-end; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <div class="brand">
+        <h1>點酒唔慌</h1>
+        <p>選場合、定預算，睇酒評揀一支穩陣又得體嘅葡萄酒。</p>
+      </div>
+      <button id="girlfriend-toggle" class="mode-toggle" type="button" aria-pressed="false" aria-controls="wine-grid">
+        <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
+        <span class="mode-copy">
+          <span class="mode-title">女友模式</span>
+          <span id="girlfriend-state" class="mode-state">關</span>
+        </span>
+      </button>
+    </header>
+
+    <main>
+      <section class="controls" aria-label="酒款篩選">
+        <div class="control-block">
+          <span class="control-label" id="occasion-label">今晚場合</span>
+          <div class="chip-row" role="group" aria-labelledby="occasion-label">
+            <button class="filter-chip occasion" type="button" data-occasion="all" aria-pressed="true">全部</button>
+            <button class="filter-chip occasion" type="button" data-occasion="date" aria-pressed="false">約會晚餐</button>
+            <button class="filter-chip occasion" type="button" data-occasion="friends" aria-pressed="false">朋友聚餐</button>
+            <button class="filter-chip occasion" type="button" data-occasion="gift" aria-pressed="false">送禮</button>
+          </div>
+          <div class="chip-row" role="group" aria-label="酒類" style="margin-top: 10px;">
+            <button class="filter-chip category" type="button" data-category="all" aria-pressed="true">全部酒類</button>
+            <button class="filter-chip category" type="button" data-category="red" aria-pressed="false">紅酒</button>
+            <button class="filter-chip category" type="button" data-category="white" aria-pressed="false">白酒</button>
+            <button class="filter-chip category" type="button" data-category="rose" aria-pressed="false">桃紅</button>
+            <button class="filter-chip category" type="button" data-category="sparkling" aria-pressed="false">氣泡</button>
+            <button class="filter-chip category" type="button" data-category="sweet" aria-pressed="false">甜酒</button>
+          </div>
+        </div>
+
+        <div class="control-block">
+          <div class="budget-head">
+            <label class="control-label" for="budget-range">預算上限</label>
+            <output id="budget-value" class="budget-value" for="budget-range">HK$420</output>
+          </div>
+          <input id="budget-range" class="budget-range" type="range" min="180" max="500" step="20" value="420" />
+          <div class="budget-scale" aria-hidden="true"><span>HK$180</span><span>HK$500</span></div>
+        </div>
+      </section>
+
+      <section class="selection-banner" aria-live="polite">
+        <div>
+          <p class="banner-label">目前選擇</p>
+          <p id="selection-text" class="banner-text">未揀酒，先睇酒評徽章再決定。</p>
+        </div>
+        <button id="clear-selection" class="clear-selection" type="button" hidden>清除選擇</button>
+      </section>
+
+      <div class="section-head">
+        <h2>今晚酒單</h2>
+        <span id="result-count" class="result-count">8 款</span>
+      </div>
+
+      <section id="wine-grid" class="wine-grid" aria-label="葡萄酒酒單"></section>
+
+      <section id="empty-state" class="empty-state" hidden>
+        <h3>呢個預算暫時揀唔到</h3>
+        <p>試下放寬預算或者切換酒類。</p>
+      </section>
+
+      <section class="completion-panel" aria-labelledby="completion-title">
+        <div class="completion-head">
+          <h2 id="completion-title">完成資訊</h2>
+          <span class="completion-status">已完成</span>
+        </div>
+        <dl class="completion-grid">
+          <div class="completion-item"><dt>所用時間</dt><dd id="meta-elapsed">unavailable</dd></div>
+          <div class="completion-item"><dt>總 Token 消耗</dt><dd id="meta-total-tokens">unavailable</dd></div>
+          <div class="completion-item"><dt>輸入 Tokens</dt><dd id="meta-input-tokens">unavailable</dd></div>
+          <div class="completion-item"><dt>輸出 Tokens</dt><dd id="meta-output-tokens">unavailable</dd></div>
+          <div class="completion-item"><dt>推理 Tokens</dt><dd id="meta-reasoning-tokens">unavailable</dd></div>
+          <div class="completion-item"><dt>快取輸入 Tokens</dt><dd id="meta-cached-input-tokens">unavailable</dd></div>
+          <div class="completion-item"><dt>完成時間</dt><dd id="meta-completed-at">unavailable</dd></div>
+        </dl>
+      </section>
+
+      <p class="footnote">示範酒單與酒評資料只供點酒參考；實際年份、評分、獎項與供應情況以酒商及官方資料為準。</p>
+    </main>
+  </div>
+
+  <script>
+    const PROJECT_META = {
+      elapsed: '1 小時 3 分',
+      totalTokens: 43678671,
+      inputTokens: 43480566,
+      outputTokens: 198105,
+      reasoningTokens: 82270,
+      cachedInputTokens: 43220864,
+      completedAt: '2026-12-29 22:50 HKT'
+    };
+
+    const WINE_DATA = [
+      {
+        id: 'casillero',
+        name: '紅魔鬼卡本內蘇維翁',
+        englishName: 'Casillero del Diablo Cabernet Sauvignon',
+        type: 'red',
+        typeLabel: '紅酒',
+        price: 228,
+        origin: '🇨🇱 智利中央谷地',
+        parker: 'RP 90 分（高性價比）',
+        award: '🏆 Decanter 銀獎',
+        summary: '黑加侖、朱古力同淡淡香草，濃郁但唔會太澀。',
+        pairing: '厚切牛扒、燒烤、硬芝士',
+        occasions: ['friends', 'date'],
+        girlfriendLine: '想穩陣又唔失禮，揀呢支。'
+      },
+      {
+        id: 'cote-des-roses',
+        name: 'Côte des Roses 桃紅葡萄酒',
+        englishName: 'Gérard Bertrand Côte des Roses',
+        type: 'rose',
+        typeLabel: '桃紅',
+        price: 268,
+        origin: '🇫🇷 法國朗格多克',
+        parker: 'RP 90 分（優雅易飲）',
+        award: '🥇 國際葡萄酒大賽金獎',
+        summary: '白桃、紅莓同柑橘香，清新細緻，樽身已經好啱打卡。',
+        pairing: '海鮮、沙律、輕食 brunch',
+        occasions: ['date', 'friends'],
+        girlfriendLine: '香氣溫柔、外型得體，約會第一眼已經加分。'
+      },
+      {
+        id: 'oyster-bay',
+        name: 'Oyster Bay 長相思白酒',
+        englishName: 'Marlborough Sauvignon Blanc',
+        type: 'white',
+        typeLabel: '白酒',
+        price: 198,
+        origin: '🇳🇿 紐西蘭馬爾堡',
+        parker: 'RP 89 分（清爽果香）',
+        award: '🏆 Decanter 銀獎',
+        summary: '青檸、青蘋果同熱帶果香，酸度爽脆，飲落好醒神。',
+        pairing: '生蠔、蒸魚、泰式海鮮',
+        occasions: ['friends', 'date'],
+        girlfriendLine: '想清爽開胃，呢支幾乎唔會錯。'
+      },
+      {
+        id: 'bottega-gold',
+        name: 'Bottega Gold Prosecco',
+        englishName: 'Bottega Gold DOC',
+        type: 'sparkling',
+        typeLabel: '氣泡',
+        price: 328,
+        origin: '🇮🇹 意大利威尼托',
+        parker: 'RP 90 分（細緻氣泡）',
+        award: '🥇 國際葡萄酒大賽金獎',
+        summary: '白花、梨子同蘋果香，氣泡細密，開瓶氣氛即刻升級。',
+        pairing: '前菜、炸物、慶祝時刻',
+        occasions: ['date', 'gift', 'friends'],
+        girlfriendLine: '想慶祝又唔想太隆重，金光樽身夠晒儀式感。'
+      },
+      {
+        id: 'whispering-angel',
+        name: 'Whispering Angel 桃紅葡萄酒',
+        englishName: 'Château d’Esclans',
+        type: 'rose',
+        typeLabel: '桃紅',
+        price: 398,
+        origin: '🇫🇷 法國普羅旺斯',
+        parker: 'RP 90 分（沙龍感桃紅）',
+        award: '🏆 Decanter 銀獎',
+        summary: '白桃、紅醋栗同礦物感，乾淨、乾身，優雅得嚟唔會甜膩。',
+        pairing: '高級海鮮、Fine dining、約會晚餐',
+        occasions: ['date', 'gift'],
+        girlfriendLine: '想顯得有品味，揀呢支最穩。'
+      },
+      {
+        id: 'louis-latour-pinot',
+        name: 'Louis Latour 布艮地黑皮諾',
+        englishName: 'Bourgogne Pinot Noir',
+        type: 'red',
+        typeLabel: '紅酒',
+        price: 358,
+        origin: '🇫🇷 法國布艮地',
+        parker: 'RP 89 分（柔和紅果）',
+        award: '🥇 國際葡萄酒大賽金獎',
+        summary: '紅櫻桃、士多啤梨同淡淡香料，單寧柔順，唔會搶食物風頭。',
+        pairing: '鴨胸、三文魚、蘑菇意粉',
+        occasions: ['date', 'friends'],
+        girlfriendLine: '唔鍾意太重身紅酒，呢支會好易入口。'
+      },
+      {
+        id: 'lions-suduiraut',
+        name: 'Lions de Suduiraut 甜白酒',
+        englishName: 'Château Suduiraut',
+        type: 'sweet',
+        typeLabel: '甜酒',
+        price: 298,
+        origin: '🇫🇷 法國波爾多',
+        parker: 'RP 90 分（甜而不膩）',
+        award: '🏆 Decanter 銀獎',
+        summary: '蜜糖、杏脯同柑橘皮香，甜度集中但酸度平衡。',
+        pairing: '鵝肝、藍芝士、水果撻',
+        occasions: ['date', 'gift'],
+        girlfriendLine: '想用甜酒收尾，呢支精緻又唔會太膩。'
+      },
+      {
+        id: 'villa-maria-pinot-gris',
+        name: 'Villa Maria 灰皮諾白酒',
+        englishName: 'Private Bin Pinot Gris',
+        type: 'white',
+        typeLabel: '白酒',
+        price: 238,
+        origin: '🇳🇿 紐西蘭霍克斯灣',
+        parker: 'RP 89 分（圓潤果香）',
+        award: '🥈 國際葡萄酒大賽銀獎',
+        summary: '梨子、白桃同少少蜂蜜感，口感圓潤，唔酸唔澀。',
+        pairing: '雞肉、奶油意粉、微辣菜式',
+        occasions: ['friends', 'date'],
+        girlfriendLine: '想易入口、唔酸，呢支好穩陣。'
+      }
+    ];
+
+    const state = {
+      category: 'all',
+      occasion: 'all',
+      maxPrice: 420,
+      girlfriendMode: false,
+      selectedId: null
+    };
+
+    const els = {
+      grid: document.getElementById('wine-grid'),
+      empty: document.getElementById('empty-state'),
+      count: document.getElementById('result-count'),
+      selectionText: document.getElementById('selection-text'),
+      clearSelection: document.getElementById('clear-selection'),
+      girlfriendToggle: document.getElementById('girlfriend-toggle'),
+      girlfriendState: document.getElementById('girlfriend-state'),
+      budgetRange: document.getElementById('budget-range'),
+      budgetValue: document.getElementById('budget-value')
+    };
+
+    function formatMetaNumber(value) {
+      return Number.isFinite(value)
+        ? new Intl.NumberFormat('zh-HK').format(value)
+        : 'unavailable';
+    }
+
+    function renderProjectMeta() {
+      document.getElementById('meta-elapsed').textContent = PROJECT_META.elapsed || 'unavailable';
+      document.getElementById('meta-total-tokens').textContent = formatMetaNumber(PROJECT_META.totalTokens);
+      document.getElementById('meta-input-tokens').textContent = formatMetaNumber(PROJECT_META.inputTokens);
+      document.getElementById('meta-output-tokens').textContent = formatMetaNumber(PROJECT_META.outputTokens);
+      document.getElementById('meta-reasoning-tokens').textContent = formatMetaNumber(PROJECT_META.reasoningTokens);
+      document.getElementById('meta-cached-input-tokens').textContent = formatMetaNumber(PROJECT_META.cachedInputTokens);
+      document.getElementById('meta-completed-at').textContent = PROJECT_META.completedAt || 'unavailable';
+    }
+
+    function getVisibleWines() {
+      return WINE_DATA
+        .filter((wine) => state.category === 'all' || wine.type === state.category)
+        .filter((wine) => wine.price <= state.maxPrice)
+        .slice()
+        .sort((a, b) => {
+          if (state.occasion !== 'all') {
+            const aMatch = a.occasions.includes(state.occasion) ? 1 : 0;
+            const bMatch = b.occasions.includes(state.occasion) ? 1 : 0;
+            if (aMatch !== bMatch) return bMatch - aMatch;
+          }
+          return a.price - b.price;
+        });
+    }
+
+    function renderBadges(wine) {
+      return `
+        <div class="wine-badges" aria-label="酒評資料">
+          <span class="wine-badge badge-origin">${wine.origin}</span>
+          <span class="wine-badge badge-parker">⭐ ${wine.parker}</span>
+          <span class="wine-badge badge-award">${wine.award}</span>
+        </div>
+      `;
+    }
+
+    function updateSelectionBanner() {
+      const selectedWine = WINE_DATA.find((wine) => wine.id === state.selectedId);
+      if (!selectedWine) {
+        els.selectionText.textContent = '未揀酒，先睇酒評徽章再決定。';
+        els.clearSelection.hidden = true;
+        return;
+      }
+      els.selectionText.textContent = `${selectedWine.name}｜${selectedWine.girlfriendLine}`;
+      els.clearSelection.hidden = false;
+    }
+
+    function renderCards() {
+      const wines = getVisibleWines();
+      els.count.textContent = `${wines.length} 款`;
+      els.empty.hidden = wines.length > 0;
+      els.grid.innerHTML = wines.map((wine) => {
+        const selected = wine.id === state.selectedId;
+        return `
+          <article class="wine-card${selected ? ' is-selected' : ''}" data-wine-id="${wine.id}">
+            <div class="card-top">
+              <span class="type-tag">${wine.typeLabel}</span>
+              <span class="price">HK$${wine.price}</span>
+            </div>
+            <div class="wine-heading">
+              <h3>${wine.name}</h3>
+              <p class="wine-english gf-hide">${wine.englishName}</p>
+            </div>
+            ${renderBadges(wine)}
+            <p class="wine-summary gf-hide">${wine.summary}</p>
+            <p class="gf-line">「${wine.girlfriendLine}」</p>
+            <dl class="wine-detail gf-hide">
+              <div class="detail-row"><dt>配搭建議</dt><dd>${wine.pairing}</dd></div>
+              <div class="detail-row"><dt>場合</dt><dd>${wine.occasions.map((item) => ({ date: '約會', friends: '聚餐', gift: '送禮' }[item])).join('、')}</dd></div>
+            </dl>
+            <button class="select-btn" type="button" data-select-id="${wine.id}">${selected ? '✓ 已選呢支' : '選擇呢支'}</button>
+          </article>
+        `;
+      }).join('');
+      updateSelectionBanner();
+    }
+
+    function syncFilterButtons() {
+      document.querySelectorAll('.filter-chip.occasion').forEach((button) => {
+        button.setAttribute('aria-pressed', String(button.dataset.occasion === state.occasion));
+      });
+      document.querySelectorAll('.filter-chip.category').forEach((button) => {
+        button.setAttribute('aria-pressed', String(button.dataset.category === state.category));
+      });
+    }
+
+    document.querySelectorAll('.filter-chip.occasion').forEach((button) => {
+      button.addEventListener('click', () => {
+        state.occasion = button.dataset.occasion;
+        syncFilterButtons();
+        renderCards();
+      });
+    });
+
+    document.querySelectorAll('.filter-chip.category').forEach((button) => {
+      button.addEventListener('click', () => {
+        state.category = button.dataset.category;
+        syncFilterButtons();
+        renderCards();
+      });
+    });
+
+    els.budgetRange.addEventListener('input', () => {
+      state.maxPrice = Number(els.budgetRange.value);
+      els.budgetValue.textContent = `HK$${state.maxPrice}`;
+      renderCards();
+    });
+
+    els.grid.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-select-id]');
+      if (!button) return;
+      const nextId = button.dataset.selectId;
+      state.selectedId = state.selectedId === nextId ? null : nextId;
+      renderCards();
+    });
+
+    els.clearSelection.addEventListener('click', () => {
+      state.selectedId = null;
+      renderCards();
+    });
+
+    els.girlfriendToggle.addEventListener('click', () => {
+      state.girlfriendMode = !state.girlfriendMode;
+      document.body.classList.toggle('girlfriend-mode', state.girlfriendMode);
+      els.girlfriendToggle.setAttribute('aria-pressed', String(state.girlfriendMode));
+      els.girlfriendState.textContent = state.girlfriendMode ? '開' : '關';
+      renderCards();
+    });
+
+    renderProjectMeta();
+    renderCards();
+  </script>
+</body>
+</html>
