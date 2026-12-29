@@ -102,7 +102,7 @@
     <div class="pointer-events-auto ml-auto flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
       <span id="version-badge"
         class="glass-panel inline-flex items-center rounded-full px-2.5 py-1.5 text-[11px] sm:text-xs font-bold font-mono text-cyan-200 border border-cyan-400/30">
-        v2.4
+        v2.5
       </span>
       <button id="reload-version-btn" type="button"
         title="強制重新載入最新版本，並保留 API Key 與討論議題"
@@ -438,7 +438,7 @@
   </div>
 
   <script>
-    const APP_VERSION = 'v2.4';
+    const APP_VERSION = 'v2.5';
 
     // =========================================================
     // 1. 團隊定義（8 人跨領域動物團隊，生動貼地廣東話、免專業名詞）
@@ -1814,28 +1814,34 @@
       return { group, screenMat, screenLight };
     }
 
-    function createCharacterCardMaterial(url) {
-      const material = new THREE.MeshBasicMaterial({
-        color: 0xffffff,
-        transparent: true,
-        opacity: 0,
-        alphaTest: 0.08,
-        depthWrite: true,
-        side: THREE.FrontSide
-      });
-      new THREE.TextureLoader().load(
+    const characterTextureCache = new Map();
+
+    function loadCharacterTexture(url) {
+      if (characterTextureCache.has(url)) return characterTextureCache.get(url);
+      const texture = new THREE.TextureLoader().load(
         url,
-        (texture) => {
-          texture.encoding = THREE.sRGBEncoding;
-          texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-          material.map = texture;
-          material.opacity = 1;
-          material.needsUpdate = true;
+        (loaded) => {
+          loaded.encoding = THREE.sRGBEncoding;
+          loaded.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+          loaded.needsUpdate = true;
         },
         undefined,
         (error) => console.warn(`角色圖片載入失敗：${url}`, error)
       );
-      return material;
+      characterTextureCache.set(url, texture);
+      return texture;
+    }
+
+    function updateCharacterSprite(robot) {
+      if (!robot.characterSprite) return;
+      const showFront = Math.cos(robot.root.rotation.y) < 0;
+      const desiredTexture = showFront ? robot.frontTexture : robot.backTexture;
+      const material = robot.characterSprite.material;
+      if (material.map !== desiredTexture) {
+        material.map = desiredTexture;
+        material.needsUpdate = true;
+      }
+      material.opacity = desiredTexture?.image?.complete ? 1 : 0;
     }
 
     function buildAnimalAgent(agent) {
@@ -1877,22 +1883,20 @@
       torsoGroup.position.set(0, 0.5, 0);
       root.add(torsoGroup);
 
-      const cardGroup = new THREE.Group();
-      cardGroup.position.set(0, 0.72, 0);
-      torsoGroup.add(cardGroup);
-
       const characterKey = agent.animal;
-      const frontMaterial = createCharacterCardMaterial(`assets/characters/${characterKey}-front.webp`);
-      const backMaterial = createCharacterCardMaterial(`assets/characters/${characterKey}-back.webp`);
-      const cardGeometry = new THREE.PlaneGeometry(1.72, 1.72);
-
-      // 預設正面朝向 local -Z；角色面向鏡頭時顯示正面，轉身返座位時看到背面。
-      const frontCard = new THREE.Mesh(cardGeometry, frontMaterial);
-      frontCard.rotation.y = Math.PI;
-      frontCard.position.z = -0.026;
-      const backCard = new THREE.Mesh(cardGeometry, backMaterial);
-      backCard.position.z = 0.026;
-      cardGroup.add(frontCard, backCard);
+      const frontTexture = loadCharacterTexture(`assets/characters/${characterKey}-front.png`);
+      const backTexture = loadCharacterTexture(`assets/characters/${characterKey}-back.png`);
+      const cardMaterial = new THREE.SpriteMaterial({
+        map: frontTexture,
+        transparent: true,
+        opacity: 0,
+        alphaTest: 0.08,
+        depthWrite: true
+      });
+      const characterSprite = new THREE.Sprite(cardMaterial);
+      characterSprite.scale.set(1.72, 1.72, 1);
+      characterSprite.position.set(0, 0.72, 0);
+      torsoGroup.add(characterSprite);
 
       const handGeo = new THREE.SphereGeometry(0.105, 16, 12);
       const cuffGeo = new THREE.CylinderGeometry(0.075, 0.085, 0.09, 12);
@@ -1919,13 +1923,11 @@
       rightArmPivot.add(rightCuff, rightHand);
       torsoGroup.add(rightArmPivot);
 
-      [frontCard, backCard].forEach(mesh => {
-        mesh.userData.agentId = agent.id;
-        clickableMeshes.push(mesh);
-      });
+      characterSprite.userData.agentId = agent.id;
+      clickableMeshes.push(characterSprite);
 
       scene.add(root);
-      return { root, torsoGroup, leftLeg, rightLeg, leftArmPivot, rightArmPivot, cardGroup, frontCard, backCard };
+      return { root, torsoGroup, leftLeg, rightLeg, leftArmPivot, rightArmPivot, characterSprite, frontTexture, backTexture };
     }
 
     function initScene() {
@@ -2119,6 +2121,7 @@
           desk.screenMat.emissiveIntensity = THREE.MathUtils.lerp(desk.screenMat.emissiveIntensity, 0.55, dt * 4);
           desk.screenLight.intensity = THREE.MathUtils.lerp(desk.screenLight.intensity, 0.5, dt * 4);
         }
+        updateCharacterSprite(robot);
       });
 
       if (controls) controls.update();
