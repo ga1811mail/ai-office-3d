@@ -100,9 +100,17 @@
     </div>
 
     <div class="pointer-events-auto ml-auto flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
+      <button id="open-dashboard-btn" type="button"
+        class="glass-panel rounded-xl px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-cyan-200 hover:bg-cyan-500/10 transition cursor-pointer whitespace-nowrap">
+        📊 Dashboard
+      </button>
+      <button id="pause-project-btn" type="button"
+        class="rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] px-3 py-1.5 text-[11px] sm:text-xs font-bold text-slate-950 transition cursor-pointer whitespace-nowrap">
+        ✅ 暫時完成
+      </button>
       <span id="version-badge"
         class="glass-panel inline-flex items-center rounded-full px-2.5 py-1.5 text-[11px] sm:text-xs font-bold font-mono text-cyan-200 border border-cyan-400/30">
-        v2.8
+        v2.9
       </span>
       <button id="reload-version-btn" type="button"
         title="強制重新載入最新版本，並保留 API Key 與討論議題"
@@ -121,48 +129,6 @@
       </button>
     </div>
   </header>
-
-  <!-- 專案完成資訊 Dashboard -->
-  <aside id="project-dashboard" class="glass-panel fixed left-3 top-[140px] sm:top-24 z-20 w-[272px] max-w-[calc(100vw-24px)] rounded-2xl p-3 pointer-events-none" aria-label="專案 Dashboard">
-    <div class="flex items-center justify-between gap-2 mb-2">
-      <h2 class="text-xs font-bold text-cyan-200">專案 Dashboard</h2>
-      <span id="dashboard-version" class="rounded-full bg-cyan-500/15 border border-cyan-400/30 px-2 py-0.5 text-[10px] font-mono font-bold text-cyan-200">v2.8</span>
-    </div>
-    <dl class="grid grid-cols-2 gap-1.5 m-0">
-      <div class="rounded-lg bg-slate-900/60 px-2 py-1.5">
-        <dt class="text-[10px] font-semibold text-slate-400">所用時間</dt>
-        <dd id="dashboard-elapsed" class="mt-0.5 text-xs font-bold text-slate-100 tabular-nums">unavailable</dd>
-      </div>
-      <div class="rounded-lg bg-slate-900/60 px-2 py-1.5">
-        <dt class="text-[10px] font-semibold text-slate-400">總 Tokens</dt>
-        <dd id="dashboard-total-tokens" class="mt-0.5 text-xs font-bold text-emerald-300 tabular-nums">unavailable</dd>
-      </div>
-      <div class="col-span-2 rounded-lg bg-slate-900/60 px-2 py-1.5">
-        <dt class="text-[10px] font-semibold text-slate-400">估算費用（off-peak）</dt>
-        <dd id="dashboard-estimated-cost" class="mt-0.5 text-xs font-bold text-amber-200 tabular-nums">unavailable</dd>
-      </div>
-      <div class="rounded-lg bg-slate-900/60 px-2 py-1.5">
-        <dt class="text-[10px] font-semibold text-slate-400">輸入 Tokens</dt>
-        <dd id="dashboard-input-tokens" class="mt-0.5 text-xs font-bold text-slate-100 tabular-nums">unavailable</dd>
-      </div>
-      <div class="rounded-lg bg-slate-900/60 px-2 py-1.5">
-        <dt class="text-[10px] font-semibold text-slate-400">輸出 Tokens</dt>
-        <dd id="dashboard-output-tokens" class="mt-0.5 text-xs font-bold text-slate-100 tabular-nums">unavailable</dd>
-      </div>
-      <div class="rounded-lg bg-slate-900/60 px-2 py-1.5">
-        <dt class="text-[10px] font-semibold text-slate-400">推理 Tokens</dt>
-        <dd id="dashboard-reasoning-tokens" class="mt-0.5 text-xs font-bold text-slate-100 tabular-nums">unavailable</dd>
-      </div>
-      <div class="rounded-lg bg-slate-900/60 px-2 py-1.5">
-        <dt class="text-[10px] font-semibold text-slate-400">使用模型</dt>
-        <dd id="dashboard-model" class="mt-0.5 text-[11px] font-bold text-slate-100 break-words">unavailable</dd>
-      </div>
-      <div class="col-span-2 rounded-lg bg-slate-900/60 px-2 py-1.5">
-        <dt class="text-[10px] font-semibold text-slate-400">完成時間</dt>
-        <dd id="dashboard-completed-at" class="mt-0.5 text-xs font-bold text-slate-100 tabular-nums">unavailable</dd>
-      </div>
-    </dl>
-  </aside>
 
   <!-- Toast 通知 -->
   <div id="toast"
@@ -479,18 +445,96 @@
     </div>
   </div>
 
+  <!-- 專案 Dashboard：暫時完成、繼續項目、開新項目 -->
+  <div id="project-dashboard-modal" tabindex="-1" class="hidden fixed inset-0 z-[70] bg-slate-950/90 backdrop-blur-sm p-2 sm:p-5 flex items-center justify-center" role="dialog" aria-modal="true" aria-labelledby="dashboard-title">
+    <div class="glass-panel w-full max-w-5xl max-h-[94vh] rounded-2xl border border-slate-600/50 overflow-hidden flex flex-col">
+      <div class="shrink-0 flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3 border-b border-slate-700/60 bg-slate-900/95">
+        <div class="min-w-0">
+          <h2 id="dashboard-title" class="text-sm sm:text-base font-bold text-cyan-200">專案 Dashboard</h2>
+          <p id="dashboard-subtitle" class="mt-0.5 text-[11px] sm:text-xs text-slate-400">暫時完成的項目會保存在此瀏覽器，可隨時取回繼續。</p>
+        </div>
+        <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
+          <span id="dashboard-version" class="rounded-full bg-cyan-500/15 border border-cyan-400/30 px-2.5 py-1.5 text-[11px] font-mono font-bold text-cyan-200">v2.9</span>
+          <button id="new-project-btn" type="button"
+            class="min-h-10 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] px-3 py-2 text-xs font-bold text-slate-950 cursor-pointer whitespace-nowrap transition">
+            ＋ 開新項目
+          </button>
+          <button id="close-dashboard-btn" type="button"
+            class="min-h-10 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600/60 px-3 py-2 text-xs font-semibold text-slate-100 cursor-pointer whitespace-nowrap">
+            ✕ 關閉
+          </button>
+        </div>
+      </div>
+
+      <div class="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-5">
+        <section aria-labelledby="current-project-heading">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <h3 id="current-project-heading" class="text-xs font-bold text-slate-200">目前工作</h3>
+            <span id="dashboard-current-title" class="text-[11px] text-emerald-300 truncate max-w-[60vw]">未命名專案</span>
+          </div>
+          <dl class="grid grid-cols-2 sm:grid-cols-4 gap-2 m-0">
+            <div class="rounded-xl bg-slate-900/65 border border-slate-800/80 px-3 py-2">
+              <dt class="text-[10px] font-semibold text-slate-400">所用時間</dt>
+              <dd id="dashboard-elapsed" class="mt-0.5 text-xs font-bold text-slate-100 tabular-nums">unavailable</dd>
+            </div>
+            <div class="rounded-xl bg-slate-900/65 border border-slate-800/80 px-3 py-2">
+              <dt class="text-[10px] font-semibold text-slate-400">總 Tokens</dt>
+              <dd id="dashboard-total-tokens" class="mt-0.5 text-xs font-bold text-emerald-300 tabular-nums">unavailable</dd>
+            </div>
+            <div class="rounded-xl bg-slate-900/65 border border-slate-800/80 px-3 py-2">
+              <dt class="text-[10px] font-semibold text-slate-400">估算費用（off-peak）</dt>
+              <dd id="dashboard-estimated-cost" class="mt-0.5 text-xs font-bold text-amber-200 tabular-nums">unavailable</dd>
+            </div>
+            <div class="rounded-xl bg-slate-900/65 border border-slate-800/80 px-3 py-2">
+              <dt class="text-[10px] font-semibold text-slate-400">使用模型</dt>
+              <dd id="dashboard-model" class="mt-0.5 text-[11px] font-bold text-slate-100 break-words">unavailable</dd>
+            </div>
+            <div class="rounded-xl bg-slate-900/65 border border-slate-800/80 px-3 py-2">
+              <dt class="text-[10px] font-semibold text-slate-400">輸入 Tokens</dt>
+              <dd id="dashboard-input-tokens" class="mt-0.5 text-xs font-bold text-slate-100 tabular-nums">unavailable</dd>
+            </div>
+            <div class="rounded-xl bg-slate-900/65 border border-slate-800/80 px-3 py-2">
+              <dt class="text-[10px] font-semibold text-slate-400">輸出 Tokens</dt>
+              <dd id="dashboard-output-tokens" class="mt-0.5 text-xs font-bold text-slate-100 tabular-nums">unavailable</dd>
+            </div>
+            <div class="rounded-xl bg-slate-900/65 border border-slate-800/80 px-3 py-2">
+              <dt class="text-[10px] font-semibold text-slate-400">推理 Tokens</dt>
+              <dd id="dashboard-reasoning-tokens" class="mt-0.5 text-xs font-bold text-slate-100 tabular-nums">unavailable</dd>
+            </div>
+            <div class="rounded-xl bg-slate-900/65 border border-slate-800/80 px-3 py-2">
+              <dt class="text-[10px] font-semibold text-slate-400">完成時間</dt>
+              <dd id="dashboard-completed-at" class="mt-0.5 text-xs font-bold text-slate-100 tabular-nums">unavailable</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section aria-labelledby="saved-projects-heading">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <h3 id="saved-projects-heading" class="text-xs font-bold text-slate-200">已儲存項目</h3>
+            <span id="saved-project-count" class="text-[11px] text-slate-400 tabular-nums">0 個</span>
+          </div>
+          <div id="saved-projects-list" class="space-y-2"></div>
+          <div id="saved-projects-empty" class="rounded-xl border border-dashed border-slate-700/80 bg-slate-900/35 px-4 py-8 text-center">
+            <p class="text-sm font-semibold text-slate-200">暫時未有已完成項目</p>
+            <p class="mt-1 text-xs text-slate-400">完成討論後按「✅ 暫時完成」，項目就會出現在這裡。</p>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
   <script>
-    const APP_VERSION = 'v2.8';
+    const APP_VERSION = 'v2.9';
     const PROJECT_DASHBOARD = {
-      elapsed: '1 小時 45 分',
-      totalTokens: 143999187,
-      inputTokens: 143666317,
-      outputTokens: 332870,
-      reasoningTokens: 135277,
-      estimatedCostUsd: 0.689409966,
-      estimatedCostHkd: 5.3773977348,
+      elapsed: '1 小時 50 分',
+      totalTokens: 173866049,
+      inputTokens: 173502987,
+      outputTokens: 363062,
+      reasoningTokens: 144958,
+      estimatedCostUsd: 0.801757698,
+      estimatedCostHkd: 6.2537100444,
       model: 'DeepSeek-V4.1-Flash-1214',
-      completedAt: '2026-12-29 23:32 HKT'
+      completedAt: '2026-12-29 23:37 HKT'
     };
 
     // =========================================================
@@ -655,13 +699,23 @@
       isPaused: false,
       abortController: null,
       ceoComments: [],
-      lastLeaderReport: ''
+      lastLeaderReport: '',
+      currentProjectId: null
     };
 
     const el = {
       container: document.getElementById('canvas-container'),
       versionBadge: document.getElementById('version-badge'),
       reloadVersionBtn: document.getElementById('reload-version-btn'),
+      openDashboardBtn: document.getElementById('open-dashboard-btn'),
+      pauseProjectBtn: document.getElementById('pause-project-btn'),
+      dashboardModal: document.getElementById('project-dashboard-modal'),
+      closeDashboardBtn: document.getElementById('close-dashboard-btn'),
+      newProjectBtn: document.getElementById('new-project-btn'),
+      dashboardCurrentTitle: document.getElementById('dashboard-current-title'),
+      savedProjectsList: document.getElementById('saved-projects-list'),
+      savedProjectsEmpty: document.getElementById('saved-projects-empty'),
+      savedProjectCount: document.getElementById('saved-project-count'),
       apiStatusBadge: document.getElementById('api-status-badge'),
       openApiModalBtn: document.getElementById('open-api-modal-btn'),
       apiModal: document.getElementById('api-modal'),
@@ -736,14 +790,247 @@
       document.getElementById('dashboard-completed-at').textContent = PROJECT_DASHBOARD.completedAt || 'unavailable';
     }
 
-    renderProjectDashboard();
-
     function showToast(msg) {
       el.toast.textContent = msg;
       el.toast.classList.remove('hidden');
       clearTimeout(showToast._t);
       showToast._t = setTimeout(() => el.toast.classList.add('hidden'), 2600);
     }
+
+    const STORAGE_KEY_PROJECTS = 'ai_office_projects_v1';
+    const INITIAL_OUTPUT_TEXT = '準備就緒。請先確認右上角「API 設定」，再選擇專才並按下「開始討論」或「Run All 8」。討論完畢後，Leader Scout 🦊 會自動以繁體中文呈交「文字總結 ＋ PPT 簡報大綱 ＋ 廣東話語音講稿」。';
+
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      }[char]));
+    }
+
+    function loadSavedProjects() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY_PROJECTS) || '[]');
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function persistSavedProjects(projects) {
+      try {
+        localStorage.setItem(STORAGE_KEY_PROJECTS, JSON.stringify(projects));
+        return true;
+      } catch (_) {
+        showToast('本機儲存空間不足，未能保存項目');
+        return false;
+      }
+    }
+
+    function getCurrentProjectTitle() {
+      const task = el.taskInput.value.trim();
+      if (task) return task.slice(0, 80);
+      const reportLine = state.lastLeaderReport.split('\n').map(line => line.trim()).find(Boolean);
+      if (reportLine) return reportLine.replace(/^[#*\-\s]+/, '').slice(0, 60);
+      return '未命名 AI 專案';
+    }
+
+    function hasProjectContent() {
+      return Boolean(
+        el.taskInput.value.trim()
+        || state.lastLeaderReport.trim()
+        || state.ceoComments.length
+        || (el.outputContent.textContent.trim() && !el.outputContent.textContent.trim().startsWith('準備就緒。'))
+      );
+    }
+
+    function updateDashboardCurrent() {
+      el.dashboardCurrentTitle.textContent = getCurrentProjectTitle();
+    }
+
+    function formatSavedAt(value) {
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return '時間不詳';
+      return new Intl.DateTimeFormat('zh-HK', {
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
+      }).format(date);
+    }
+
+    function renderSavedProjects() {
+      const projects = loadSavedProjects();
+      el.savedProjectCount.textContent = `${projects.length} 個`;
+      el.savedProjectsEmpty.classList.toggle('hidden', projects.length > 0);
+      el.savedProjectsList.innerHTML = projects.map(project => {
+        const preview = String(project.output || '')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 150) || '尚未有輸出內容';
+        const agentCount = Array.isArray(project.selectedAgentIds) ? project.selectedAgentIds.length : 0;
+        return `
+          <article class="rounded-xl border border-slate-700/70 bg-slate-900/55 p-3 flex flex-col sm:flex-row sm:items-center gap-3">
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <h4 class="text-sm font-bold text-slate-100 break-words">${escapeHtml(project.title || '未命名 AI 專案')}</h4>
+                <span class="text-[10px] text-slate-500 tabular-nums">${escapeHtml(formatSavedAt(project.savedAt))}</span>
+                ${project.id === state.currentProjectId ? '<span class="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300">目前項目</span>' : ''}
+              </div>
+              <p class="mt-1 text-xs text-slate-400 line-clamp-2 break-words">${escapeHtml(preview)}</p>
+              <p class="mt-1 text-[10px] text-slate-500">${agentCount} 位專才｜${project.lastLeaderReport ? '已有 Leader 匯報' : '尚未有 Leader 匯報'}｜${escapeHtml(project.provider || 'gemini')}</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" data-resume-project="${escapeHtml(project.id)}"
+                class="min-h-10 rounded-xl bg-emerald-500 hover:bg-emerald-400 px-3 py-2 text-xs font-bold text-slate-950 cursor-pointer whitespace-nowrap">
+                繼續項目
+              </button>
+              <button type="button" data-delete-project="${escapeHtml(project.id)}"
+                class="min-h-10 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 px-3 py-2 text-xs font-semibold text-rose-300 cursor-pointer whitespace-nowrap">
+                刪除
+              </button>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function saveCurrentProject({ silent = false } = {}) {
+      const projects = loadSavedProjects();
+      const now = new Date().toISOString();
+      const id = state.currentProjectId || `project_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const snapshot = {
+        id,
+        title: getCurrentProjectTitle(),
+        savedAt: now,
+        version: APP_VERSION,
+        task: el.taskInput.value,
+        output: el.outputContent.textContent.slice(0, 200000),
+        lastLeaderReport: state.lastLeaderReport.slice(0, 100000),
+        ceoComments: [...state.ceoComments].slice(-50),
+        selectedAgentIds: [...state.selectedAgentIds],
+        provider: state.provider,
+        metrics: { ...PROJECT_DASHBOARD }
+      };
+      const existingIndex = projects.findIndex(project => project.id === id);
+      if (existingIndex >= 0) projects.splice(existingIndex, 1);
+      projects.unshift(snapshot);
+      if (!persistSavedProjects(projects.slice(0, 15))) return null;
+      state.currentProjectId = id;
+      updateDashboardCurrent();
+      renderSavedProjects();
+      if (!silent) showToast('已暫時完成，項目已存入 Dashboard');
+      return snapshot;
+    }
+
+    function stopRunForProjectChange(statusText) {
+      if (state.abortController) state.abortController.abort();
+      state.abortController = null;
+      state.isPaused = false;
+      state.activeQueue = [];
+      stopTimer();
+      setStreamingUI(false, statusText, 0);
+      AGENT_ORDER.forEach(id => {
+        if (entities[id]) entities[id].mode = 'walkingToIdle';
+      });
+    }
+
+    function openDashboardModal(saveFirst = false) {
+      if (saveFirst) {
+        if (state.isRunning) stopRunForProjectChange('已暫時完成');
+        saveCurrentProject();
+      }
+      renderProjectDashboard();
+      updateDashboardCurrent();
+      renderSavedProjects();
+      el.dashboardModal.classList.remove('hidden');
+      el.dashboardModal.focus({ preventScroll: true });
+    }
+
+    function closeDashboardModal() {
+      el.dashboardModal.classList.add('hidden');
+      el.openDashboardBtn.focus();
+    }
+
+    function restoreProject(project) {
+      if (!project) return;
+      if (state.isRunning) stopRunForProjectChange('已載入項目');
+      state.currentProjectId = project.id;
+      state.lastLeaderReport = project.lastLeaderReport || '';
+      state.ceoComments = Array.isArray(project.ceoComments) ? [...project.ceoComments] : [];
+      state.selectedAgentIds = Array.isArray(project.selectedAgentIds)
+        ? [...project.selectedAgentIds]
+        : ['atlas', 'nova', 'scout'];
+      if (project.provider) {
+        state.provider = project.provider;
+        el.providerSelect.value = state.provider;
+        updateApiBadge();
+      }
+      el.taskInput.value = project.task || '';
+      try {
+        if (el.taskInput.value) localStorage.setItem(STORAGE_KEY_TASK, el.taskInput.value);
+        else localStorage.removeItem(STORAGE_KEY_TASK);
+      } catch (_) {}
+      el.outputContent.textContent = project.output || INITIAL_OUTPUT_TEXT;
+      el.outputContent.scrollTop = 0;
+      updateSelectionUI();
+      updateDashboardCurrent();
+      closeDashboardModal();
+      showToast('已取回項目，可以繼續');
+    }
+
+    function startNewProject() {
+      if (hasProjectContent()) saveCurrentProject({ silent: true });
+      if (state.isRunning) stopRunForProjectChange('待命中');
+      state.currentProjectId = null;
+      state.lastLeaderReport = '';
+      state.ceoComments = [];
+      state.selectedAgentIds = ['atlas', 'nova', 'scout'];
+      el.taskInput.value = '';
+      try { localStorage.removeItem(STORAGE_KEY_TASK); } catch (_) {}
+      el.outputContent.textContent = INITIAL_OUTPUT_TEXT;
+      el.outputContent.scrollTop = 0;
+      updateSelectionUI();
+      updateDashboardCurrent();
+      closeDashboardModal();
+      showToast('已開新項目');
+    }
+
+    el.openDashboardBtn.addEventListener('click', () => openDashboardModal(false));
+    el.pauseProjectBtn.addEventListener('click', () => openDashboardModal(true));
+    el.closeDashboardBtn.addEventListener('click', closeDashboardModal);
+    el.newProjectBtn.addEventListener('click', startNewProject);
+    el.dashboardModal.addEventListener('click', (event) => {
+      if (event.target === el.dashboardModal) closeDashboardModal();
+    });
+    el.savedProjectsList.addEventListener('click', (event) => {
+      const resumeButton = event.target.closest('[data-resume-project]');
+      if (resumeButton) {
+        const project = loadSavedProjects().find(item => item.id === resumeButton.dataset.resumeProject);
+        restoreProject(project);
+        return;
+      }
+      const deleteButton = event.target.closest('[data-delete-project]');
+      if (deleteButton) {
+        const projects = loadSavedProjects().filter(item => item.id !== deleteButton.dataset.deleteProject);
+        persistSavedProjects(projects);
+        if (state.currentProjectId === deleteButton.dataset.deleteProject) state.currentProjectId = null;
+        renderSavedProjects();
+        showToast('已刪除儲存項目');
+      }
+    });
+    window.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !el.dashboardModal.classList.contains('hidden')) {
+        closeDashboardModal();
+      }
+    });
+
+    renderProjectDashboard();
+    renderSavedProjects();
+    updateDashboardCurrent();
 
     el.reloadVersionBtn.addEventListener('click', () => {
       const url = new URL(window.location.href);
@@ -781,6 +1068,7 @@
       el.providerSelect.value = state.provider;
       el.apiKeyInput.value = state.apiKey;
       updateApiBadge();
+      updateDashboardCurrent();
     }
 
     el.taskInput.addEventListener('input', () => {
