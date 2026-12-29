@@ -102,7 +102,7 @@
     <div class="pointer-events-auto ml-auto flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
       <span id="version-badge"
         class="glass-panel inline-flex items-center rounded-full px-2.5 py-1.5 text-[11px] sm:text-xs font-bold font-mono text-cyan-200 border border-cyan-400/30">
-        v2.3
+        v2.4
       </span>
       <button id="reload-version-btn" type="button"
         title="強制重新載入最新版本，並保留 API Key 與討論議題"
@@ -438,7 +438,7 @@
   </div>
 
   <script>
-    const APP_VERSION = 'v2.3';
+    const APP_VERSION = 'v2.4';
 
     // =========================================================
     // 1. 團隊定義（8 人跨領域動物團隊，生動貼地廣東話、免專業名詞）
@@ -1814,92 +1814,118 @@
       return { group, screenMat, screenLight };
     }
 
+    function createCharacterCardMaterial(url) {
+      const material = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0,
+        alphaTest: 0.08,
+        depthWrite: true,
+        side: THREE.FrontSide
+      });
+      new THREE.TextureLoader().load(
+        url,
+        (texture) => {
+          texture.encoding = THREE.sRGBEncoding;
+          texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+          material.map = texture;
+          material.opacity = 1;
+          material.needsUpdate = true;
+        },
+        undefined,
+        (error) => console.warn(`角色圖片載入失敗：${url}`, error)
+      );
+      return material;
+    }
+
     function buildAnimalAgent(agent) {
       const root = new THREE.Group();
       root.position.set(agent.idlePos.x, 0, agent.idlePos.z);
       root.rotation.y = Math.PI;
-      const furMat = new THREE.MeshStandardMaterial({ color: agent.furColor, roughness: 0.6 });
-      const snoutMat = new THREE.MeshStandardMaterial({ color: agent.snoutColor, roughness: 0.65 });
-      const suitMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.55 });
-      const accentMat = new THREE.MeshStandardMaterial({ color: agent.colorHex, emissive: agent.colorHex, emissiveIntensity: 0.4 });
-      const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a });
 
-      const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.5, 0.2), darkMat);
-      leftLeg.position.set(-0.16, 0.25, 0);
-      leftLeg.castShadow = true;
+      const furMat = new THREE.MeshStandardMaterial({ color: agent.furColor, roughness: 0.68 });
+      const snoutMat = new THREE.MeshStandardMaterial({ color: agent.snoutColor, roughness: 0.72 });
+      const accentMat = new THREE.MeshStandardMaterial({
+        color: agent.colorHex,
+        emissive: agent.colorHex,
+        emissiveIntensity: 0.18,
+        roughness: 0.52
+      });
+      const shoeMat = new THREE.MeshStandardMaterial({ color: 0x172033, roughness: 0.62 });
+
+      // 柔和接地陰影，令懸浮角色卡仍然有站喺地上嘅感覺。
+      const contactShadow = new THREE.Mesh(
+        new THREE.CircleGeometry(0.62, 32),
+        new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.24, depthWrite: false })
+      );
+      contactShadow.rotation.x = -Math.PI / 2;
+      contactShadow.scale.set(1, 0.58, 1);
+      contactShadow.position.set(0, 0.018, 0.02);
+      root.add(contactShadow);
+
+      const footGeo = new THREE.SphereGeometry(0.18, 16, 12);
+      const leftLeg = new THREE.Mesh(footGeo, shoeMat);
+      leftLeg.scale.set(1.18, 0.72, 1.45);
+      leftLeg.position.set(-0.28, 0.13, -0.02);
       root.add(leftLeg);
-      const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.5, 0.2), darkMat);
-      rightLeg.position.set(0.16, 0.25, 0);
-      rightLeg.castShadow = true;
+      const rightLeg = new THREE.Mesh(footGeo, shoeMat);
+      rightLeg.scale.set(1.18, 0.72, 1.45);
+      rightLeg.position.set(0.28, 0.13, -0.02);
       root.add(rightLeg);
 
       const torsoGroup = new THREE.Group();
       torsoGroup.position.set(0, 0.5, 0);
       root.add(torsoGroup);
 
-      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.38), suitMat);
-      torso.position.y = 0.31;
-      torso.castShadow = true;
-      torsoGroup.add(torso);
-      const tie = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.32, 0.04), accentMat);
-      tie.position.set(0, 0.34, -0.2);
-      torsoGroup.add(tie);
-      const head = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.5, 0.48), furMat);
-      head.position.set(0, 0.9, 0);
-      head.castShadow = true;
-      torsoGroup.add(head);
-      const snout = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.2, 0.12), snoutMat);
-      snout.position.set(0, 0.8, -0.25);
-      torsoGroup.add(snout);
-      const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.04), darkMat);
-      eyeL.position.set(-0.14, 0.96, -0.25);
-      const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.04), darkMat);
-      eyeR.position.set(0.14, 0.96, -0.25);
-      torsoGroup.add(eyeL, eyeR);
+      const cardGroup = new THREE.Group();
+      cardGroup.position.set(0, 0.72, 0);
+      torsoGroup.add(cardGroup);
 
-      if (agent.animal === 'fox' || agent.animal === 'cat' || agent.animal === 'shiba') {
-        const earGeo = new THREE.ConeGeometry(0.12, 0.28, 4);
-        const earL = new THREE.Mesh(earGeo, furMat);
-        earL.position.set(-0.18, 1.26, -0.02);
-        const earR = new THREE.Mesh(earGeo, furMat);
-        earR.position.set(0.18, 1.26, -0.02);
-        torsoGroup.add(earL, earR);
-      } else if (agent.animal === 'bear' || agent.animal === 'beaver') {
-        const earGeo = new THREE.CylinderGeometry(0.1, 0.1, 0.08, 12);
-        const earL = new THREE.Mesh(earGeo, furMat);
-        earL.rotation.x = Math.PI / 2;
-        earL.position.set(-0.22, 1.2, 0);
-        const earR = new THREE.Mesh(earGeo, furMat);
-        earR.rotation.x = Math.PI / 2;
-        earR.position.set(0.22, 1.2, 0);
-        torsoGroup.add(earL, earR);
-      } else if (agent.animal === 'peacock') {
-        const crest = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.28, 5), accentMat);
-        crest.position.set(0, 1.28, 0);
-        torsoGroup.add(crest);
-      }
+      const characterKey = agent.animal;
+      const frontMaterial = createCharacterCardMaterial(`assets/characters/${characterKey}-front.webp`);
+      const backMaterial = createCharacterCardMaterial(`assets/characters/${characterKey}-back.webp`);
+      const cardGeometry = new THREE.PlaneGeometry(1.72, 1.72);
+
+      // 預設正面朝向 local -Z；角色面向鏡頭時顯示正面，轉身返座位時看到背面。
+      const frontCard = new THREE.Mesh(cardGeometry, frontMaterial);
+      frontCard.rotation.y = Math.PI;
+      frontCard.position.z = -0.026;
+      const backCard = new THREE.Mesh(cardGeometry, backMaterial);
+      backCard.position.z = 0.026;
+      cardGroup.add(frontCard, backCard);
+
+      const handGeo = new THREE.SphereGeometry(0.105, 16, 12);
+      const cuffGeo = new THREE.CylinderGeometry(0.075, 0.085, 0.09, 12);
 
       const leftArmPivot = new THREE.Group();
-      leftArmPivot.position.set(-0.4, 0.54, 0);
-      const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.48, 0.16), furMat);
-      leftArm.position.y = -0.22;
-      leftArmPivot.add(leftArm);
+      leftArmPivot.position.set(-0.88, 0.64, 0);
+      const leftHand = new THREE.Mesh(handGeo, snoutMat);
+      leftHand.position.y = -0.11;
+      leftHand.scale.set(1, 0.9, 0.85);
+      const leftCuff = new THREE.Mesh(cuffGeo, accentMat);
+      leftCuff.position.y = 0.02;
+      leftCuff.rotation.z = Math.PI / 2;
+      leftArmPivot.add(leftCuff, leftHand);
       torsoGroup.add(leftArmPivot);
 
       const rightArmPivot = new THREE.Group();
-      rightArmPivot.position.set(0.4, 0.54, 0);
-      const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.48, 0.16), furMat);
-      rightArm.position.y = -0.22;
-      rightArmPivot.add(rightArm);
+      rightArmPivot.position.set(0.88, 0.64, 0);
+      const rightHand = new THREE.Mesh(handGeo, snoutMat);
+      rightHand.position.y = -0.11;
+      rightHand.scale.set(1, 0.9, 0.85);
+      const rightCuff = new THREE.Mesh(cuffGeo, accentMat);
+      rightCuff.position.y = 0.02;
+      rightCuff.rotation.z = Math.PI / 2;
+      rightArmPivot.add(rightCuff, rightHand);
       torsoGroup.add(rightArmPivot);
 
-      [torso, head, snout, leftLeg, rightLeg].forEach(mesh => {
+      [frontCard, backCard].forEach(mesh => {
         mesh.userData.agentId = agent.id;
         clickableMeshes.push(mesh);
       });
 
       scene.add(root);
-      return { root, torsoGroup, leftLeg, rightLeg, leftArmPivot, rightArmPivot };
+      return { root, torsoGroup, leftLeg, rightLeg, leftArmPivot, rightArmPivot, cardGroup, frontCard, backCard };
     }
 
     function initScene() {
