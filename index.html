@@ -102,7 +102,7 @@
     <div class="pointer-events-auto ml-auto flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
       <span id="version-badge"
         class="glass-panel inline-flex items-center rounded-full px-2.5 py-1.5 text-[11px] sm:text-xs font-bold font-mono text-cyan-200 border border-cyan-400/30">
-        v2.7
+        v2.8
       </span>
       <button id="reload-version-btn" type="button"
         title="強制重新載入最新版本，並保留 API Key 與討論議題"
@@ -121,6 +121,48 @@
       </button>
     </div>
   </header>
+
+  <!-- 專案完成資訊 Dashboard -->
+  <aside id="project-dashboard" class="glass-panel fixed left-3 top-[140px] sm:top-24 z-20 w-[272px] max-w-[calc(100vw-24px)] rounded-2xl p-3 pointer-events-none" aria-label="專案 Dashboard">
+    <div class="flex items-center justify-between gap-2 mb-2">
+      <h2 class="text-xs font-bold text-cyan-200">專案 Dashboard</h2>
+      <span id="dashboard-version" class="rounded-full bg-cyan-500/15 border border-cyan-400/30 px-2 py-0.5 text-[10px] font-mono font-bold text-cyan-200">v2.8</span>
+    </div>
+    <dl class="grid grid-cols-2 gap-1.5 m-0">
+      <div class="rounded-lg bg-slate-900/60 px-2 py-1.5">
+        <dt class="text-[10px] font-semibold text-slate-400">所用時間</dt>
+        <dd id="dashboard-elapsed" class="mt-0.5 text-xs font-bold text-slate-100 tabular-nums">unavailable</dd>
+      </div>
+      <div class="rounded-lg bg-slate-900/60 px-2 py-1.5">
+        <dt class="text-[10px] font-semibold text-slate-400">總 Tokens</dt>
+        <dd id="dashboard-total-tokens" class="mt-0.5 text-xs font-bold text-emerald-300 tabular-nums">unavailable</dd>
+      </div>
+      <div class="col-span-2 rounded-lg bg-slate-900/60 px-2 py-1.5">
+        <dt class="text-[10px] font-semibold text-slate-400">估算費用（off-peak）</dt>
+        <dd id="dashboard-estimated-cost" class="mt-0.5 text-xs font-bold text-amber-200 tabular-nums">unavailable</dd>
+      </div>
+      <div class="rounded-lg bg-slate-900/60 px-2 py-1.5">
+        <dt class="text-[10px] font-semibold text-slate-400">輸入 Tokens</dt>
+        <dd id="dashboard-input-tokens" class="mt-0.5 text-xs font-bold text-slate-100 tabular-nums">unavailable</dd>
+      </div>
+      <div class="rounded-lg bg-slate-900/60 px-2 py-1.5">
+        <dt class="text-[10px] font-semibold text-slate-400">輸出 Tokens</dt>
+        <dd id="dashboard-output-tokens" class="mt-0.5 text-xs font-bold text-slate-100 tabular-nums">unavailable</dd>
+      </div>
+      <div class="rounded-lg bg-slate-900/60 px-2 py-1.5">
+        <dt class="text-[10px] font-semibold text-slate-400">推理 Tokens</dt>
+        <dd id="dashboard-reasoning-tokens" class="mt-0.5 text-xs font-bold text-slate-100 tabular-nums">unavailable</dd>
+      </div>
+      <div class="rounded-lg bg-slate-900/60 px-2 py-1.5">
+        <dt class="text-[10px] font-semibold text-slate-400">使用模型</dt>
+        <dd id="dashboard-model" class="mt-0.5 text-[11px] font-bold text-slate-100 break-words">unavailable</dd>
+      </div>
+      <div class="col-span-2 rounded-lg bg-slate-900/60 px-2 py-1.5">
+        <dt class="text-[10px] font-semibold text-slate-400">完成時間</dt>
+        <dd id="dashboard-completed-at" class="mt-0.5 text-xs font-bold text-slate-100 tabular-nums">unavailable</dd>
+      </div>
+    </dl>
+  </aside>
 
   <!-- Toast 通知 -->
   <div id="toast"
@@ -438,7 +480,18 @@
   </div>
 
   <script>
-    const APP_VERSION = 'v2.7';
+    const APP_VERSION = 'v2.8';
+    const PROJECT_DASHBOARD = {
+      elapsed: '1 小時 45 分',
+      totalTokens: 143999187,
+      inputTokens: 143666317,
+      outputTokens: 332870,
+      reasoningTokens: 135277,
+      estimatedCostUsd: 0.689409966,
+      estimatedCostHkd: 5.3773977348,
+      model: 'DeepSeek-V4.1-Flash-1214',
+      completedAt: '2026-12-29 23:32 HKT'
+    };
 
     // =========================================================
     // 1. 團隊定義（8 人跨領域動物團隊，生動貼地廣東話、免專業名詞）
@@ -664,6 +717,26 @@
     };
 
     el.versionBadge.textContent = APP_VERSION;
+
+    function renderProjectDashboard() {
+      const formatNumber = (value) => Number.isFinite(value)
+        ? new Intl.NumberFormat('zh-HK').format(value)
+        : 'unavailable';
+      document.getElementById('dashboard-version').textContent = APP_VERSION;
+      document.getElementById('dashboard-elapsed').textContent = PROJECT_DASHBOARD.elapsed || 'unavailable';
+      document.getElementById('dashboard-total-tokens').textContent = formatNumber(PROJECT_DASHBOARD.totalTokens);
+      document.getElementById('dashboard-estimated-cost').textContent =
+        Number.isFinite(PROJECT_DASHBOARD.estimatedCostUsd) && Number.isFinite(PROJECT_DASHBOARD.estimatedCostHkd)
+          ? `US$${PROJECT_DASHBOARD.estimatedCostUsd.toFixed(4)}（約 HK$${PROJECT_DASHBOARD.estimatedCostHkd.toFixed(2)}）`
+          : 'unavailable';
+      document.getElementById('dashboard-input-tokens').textContent = formatNumber(PROJECT_DASHBOARD.inputTokens);
+      document.getElementById('dashboard-output-tokens').textContent = formatNumber(PROJECT_DASHBOARD.outputTokens);
+      document.getElementById('dashboard-reasoning-tokens').textContent = formatNumber(PROJECT_DASHBOARD.reasoningTokens);
+      document.getElementById('dashboard-model').textContent = PROJECT_DASHBOARD.model || 'unavailable';
+      document.getElementById('dashboard-completed-at').textContent = PROJECT_DASHBOARD.completedAt || 'unavailable';
+    }
+
+    renderProjectDashboard();
 
     function showToast(msg) {
       el.toast.textContent = msg;
