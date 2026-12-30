@@ -173,7 +173,7 @@
       </button>
       <span id="version-badge"
         class="glass-panel inline-flex items-center rounded-full px-2.5 py-1.5 text-[11px] sm:text-xs font-bold font-mono text-cyan-200 border border-cyan-400/30">
-        v3.6
+        v3.7
       </span>
       <button id="reload-version-btn" type="button"
         title="強制重新載入最新版本，並保留 API Key 與討論議題"
@@ -536,7 +536,7 @@
           <p id="dashboard-subtitle" class="mt-0.5 text-[11px] sm:text-xs text-slate-400">暫時完成的項目會保存在此瀏覽器，可隨時取回繼續。</p>
         </div>
         <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
-          <span id="dashboard-version" class="rounded-full bg-cyan-500/15 border border-cyan-400/30 px-2.5 py-1.5 text-[11px] font-mono font-bold text-cyan-200">v3.6</span>
+          <span id="dashboard-version" class="rounded-full bg-cyan-500/15 border border-cyan-400/30 px-2.5 py-1.5 text-[11px] font-mono font-bold text-cyan-200">v3.7</span>
           <button id="new-project-btn" type="button"
             class="min-h-10 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] px-3 py-2 text-xs font-bold text-slate-950 cursor-pointer whitespace-nowrap transition">
             ＋ 開新項目
@@ -660,17 +660,17 @@
   </div>
 
   <script>
-    const APP_VERSION = 'v3.6';
+    const APP_VERSION = 'v3.7';
     const PROJECT_DASHBOARD = {
-      elapsed: '2 小時 24 分',
-      totalTokens: 310955534,
-      inputTokens: 310288554,
-      outputTokens: 666980,
-      reasoningTokens: 298051,
-      estimatedCostUsd: 1.559617788,
-      estimatedCostHkd: 12.1650187464,
+      elapsed: '2 小時 31 分',
+      totalTokens: 335939129,
+      inputTokens: 335235705,
+      outputTokens: 703424,
+      reasoningTokens: 314567,
+      estimatedCostUsd: 1.66096599,
+      estimatedCostHkd: 12.955534722,
       model: 'DeepSeek-V4.1-Flash-1214',
-      completedAt: '2026-12-30 18:09 HKT'
+      completedAt: '2026-12-30 18:22 HKT'
     };
 
     // =========================================================
@@ -1822,6 +1822,7 @@
       state.abortController = new AbortController();
       el.pauseBtn.textContent = '暫停';
 
+      if (!state.formation) applyFormation('semi', { adjustCamera: false });
       prepareMeetingParticipants(['scout']);
       if (entities.scout) entities.scout.mode = 'presentingCenter';
       startTimer();
@@ -1838,7 +1839,7 @@
           if (result) el.outputContent.textContent += '\n';
           setStreamingUI(false, 'Leader Scout 已回答 CEO 提問', 100);
           showToast('Scout 已回答 CEO 提問');
-          returnAgentToRest('scout', 'walkingToIdle');
+          returnAgentToRest('scout', 'forming');
         }
       } catch (err) {
         stopTimer();
@@ -1849,7 +1850,7 @@
           el.outputContent.textContent += `\n\n❌ [錯誤] ${err.message}\n`;
         }
         el.outputContent.scrollTop = el.outputContent.scrollHeight;
-        returnAgentToRest('scout', 'walkingToIdle');
+        returnAgentToRest('scout', 'forming');
       } finally {
         endSpeaking('scout');
         finishMeetingStage();
@@ -2522,6 +2523,8 @@
       queue = queue.filter(id => id !== 'scout');
       queue.push('scout');
       state.activeQueue = queue;
+      // 開會一定用固定會議站位；未揀陣型時自動用半圓，講完嘅人會留原位。
+      if (!state.formation) applyFormation('semi', { adjustCamera: true });
       prepareMeetingParticipants(queue);
 
       state.isPaused = false;
@@ -2542,10 +2545,10 @@
 
           const id = state.activeQueue[i];
           const agent = AGENTS[id];
-          // Scout 匯報時直接站出辦公室正中間面向 CEO，其餘專才坐返自己張櫈
+          // Scout 匯報時站出正中間，其餘與會者留喺自己嘅會議站位。
           if (entities[id]) {
             if (id === 'scout') entities[id].mode = 'presentingCenter';
-            else entities[id].mode = state.formation ? 'forming' : 'walkingToDesk';
+            else entities[id].mode = 'forming';
           }
 
           const pct = Math.round(((i + 0.2) / state.activeQueue.length) * 100);
@@ -2566,6 +2569,7 @@
             teamTranscript += `\n【${agent.name} - ${agent.role}】\n${result.slice(0, 1200)}\n`;
           }
 
+          // 講完唔好走開：留喺自己原位，下一輪繼續望向新講者。
           if (state.formation) {
             returnAgentToRest(id, 'walkingToIdle');
           } else if (entities[id]) {
@@ -3445,7 +3449,7 @@
       } else if (speakerEnt) {
         const speakerRoot = speakerEnt.robot.root;
         const desiredYaw = computeFacingYaw(root.position.x, root.position.z, speakerRoot.position.x, speakerRoot.position.z);
-        root.rotation.y = lerpAngle(root.rotation.y, desiredYaw, dt * 3.7);
+        root.rotation.y = lerpAngle(root.rotation.y, desiredYaw, 1 - Math.exp(-dt * 14));
         root.rotation.x = THREE.MathUtils.lerp(root.rotation.x, Math.sin(elapsed * 4.4 + idx) * 0.045, dt * 5);
         robot.torsoGroup.rotation.y = THREE.MathUtils.lerp(robot.torsoGroup.rotation.y, 0, dt * 5);
         if (robot.mouthMesh) robot.mouthMesh.visible = false;
