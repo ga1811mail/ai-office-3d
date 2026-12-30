@@ -173,7 +173,7 @@
       </button>
       <span id="version-badge"
         class="glass-panel inline-flex items-center rounded-full px-2.5 py-1.5 text-[11px] sm:text-xs font-bold font-mono text-cyan-200 border border-cyan-400/30">
-        v3.3
+        v3.4
       </span>
       <button id="reload-version-btn" type="button"
         title="強制重新載入最新版本，並保留 API Key 與討論議題"
@@ -536,7 +536,7 @@
           <p id="dashboard-subtitle" class="mt-0.5 text-[11px] sm:text-xs text-slate-400">暫時完成的項目會保存在此瀏覽器，可隨時取回繼續。</p>
         </div>
         <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
-          <span id="dashboard-version" class="rounded-full bg-cyan-500/15 border border-cyan-400/30 px-2.5 py-1.5 text-[11px] font-mono font-bold text-cyan-200">v3.3</span>
+          <span id="dashboard-version" class="rounded-full bg-cyan-500/15 border border-cyan-400/30 px-2.5 py-1.5 text-[11px] font-mono font-bold text-cyan-200">v3.4</span>
           <button id="new-project-btn" type="button"
             class="min-h-10 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] px-3 py-2 text-xs font-bold text-slate-950 cursor-pointer whitespace-nowrap transition">
             ＋ 開新項目
@@ -660,17 +660,17 @@
   </div>
 
   <script>
-    const APP_VERSION = 'v3.3';
+    const APP_VERSION = 'v3.4';
     const PROJECT_DASHBOARD = {
-      elapsed: '2 小時 10 分',
-      totalTokens: 261349672,
-      inputTokens: 260813200,
-      outputTokens: 536472,
-      reasoningTokens: 228182,
-      estimatedCostUsd: 1.321010208,
-      estimatedCostHkd: 10.3038796224,
+      elapsed: '2 小時 14 分',
+      totalTokens: 270216788,
+      inputTokens: 269637511,
+      outputTokens: 579277,
+      reasoningTokens: 254055,
+      estimatedCostUsd: 1.376250642,
+      estimatedCostHkd: 10.7347550076,
       model: 'DeepSeek-V4.1-Flash-1214',
-      completedAt: '2026-12-30 17:22 HKT'
+      completedAt: '2026-12-30 17:33 HKT'
     };
 
     // =========================================================
@@ -840,7 +840,8 @@
       currentDiagramSvg: '',
       formation: '',
       meetingView: '',
-      activeSpeakerId: null
+      activeSpeakerId: null,
+      meetingParticipants: []
     };
 
     const el = {
@@ -1379,6 +1380,9 @@
           } else {
             state.activeQueue.push(agentId);
           }
+          if (!state.meetingParticipants.includes(agentId)) {
+            state.meetingParticipants.push(agentId);
+          }
           if (entities[agentId]) {
             entities[agentId].mode = state.formation ? 'forming' : 'walkingToDesk';
           }
@@ -1818,6 +1822,7 @@
       state.abortController = new AbortController();
       el.pauseBtn.textContent = '暫停';
 
+      prepareMeetingParticipants(['scout']);
       if (entities.scout) entities.scout.mode = 'presentingCenter';
       startTimer();
       setStreamingUI(true, '🦊 Scout 站出正中間即時回答 CEO 中', 15);
@@ -1833,7 +1838,7 @@
           if (result) el.outputContent.textContent += '\n';
           setStreamingUI(false, 'Leader Scout 已回答 CEO 提問', 100);
           showToast('Scout 已回答 CEO 提問');
-          returnAgentToRest('scout', 'walkingToDesk');
+          returnAgentToRest('scout', 'walkingToIdle');
         }
       } catch (err) {
         stopTimer();
@@ -1844,9 +1849,10 @@
           el.outputContent.textContent += `\n\n❌ [錯誤] ${err.message}\n`;
         }
         el.outputContent.scrollTop = el.outputContent.scrollHeight;
-        returnAgentToRest('scout', 'walkingToDesk');
+        returnAgentToRest('scout', 'walkingToIdle');
       } finally {
         endSpeaking('scout');
+        finishMeetingStage();
         state.activeQueue = [];
         el.ceoCommentInput.disabled = false;
         el.sendCommentBtn.disabled = false;
@@ -2516,6 +2522,7 @@
       queue = queue.filter(id => id !== 'scout');
       queue.push('scout');
       state.activeQueue = queue;
+      prepareMeetingParticipants(queue);
 
       state.isPaused = false;
       state.abortController = new AbortController();
@@ -2561,7 +2568,7 @@
 
           if (state.formation) {
             returnAgentToRest(id, 'walkingToIdle');
-          } else if (entities[id] && id !== 'scout') {
+          } else if (entities[id]) {
             entities[id].mode = 'walkingToIdle';
           }
           el.runProgressBar.style.width = `${Math.round(((i + 1) / state.activeQueue.length) * 100)}%`;
@@ -2588,6 +2595,7 @@
         }
       } finally {
         state.activeQueue = [];
+        finishMeetingStage();
       }
     }
 
@@ -2611,7 +2619,6 @@
     const socialSpeakerVector = new THREE.Vector3();
     const socialTargetVector = new THREE.Vector3();
     const socialCenterVector = new THREE.Vector3();
-    const socialCameraVector = new THREE.Vector3();
     const socialOrbitVector = new THREE.Vector3();
 
     const FORMATIONS = {
@@ -3042,10 +3049,17 @@
       });
     }
 
+    function getMeetingMemberIds() {
+      const active = Array.isArray(state.meetingParticipants)
+        ? state.meetingParticipants.filter(id => entities[id])
+        : [];
+      return active.length > 0 ? active : AGENT_ORDER;
+    }
+
     function getSceneCenter(target) {
       let count = 0;
       target.set(0, 1.2, 0);
-      AGENT_ORDER.forEach(id => {
+      getMeetingMemberIds().forEach(id => {
         const root = entities[id]?.robot?.root;
         if (!root) return;
         target.x += root.position.x;
@@ -3058,6 +3072,16 @@
       }
       target.y = 1.2;
       return target;
+    }
+
+    function getMeetingSpan(center) {
+      let maxRadius = 0;
+      getMeetingMemberIds().forEach(id => {
+        const root = entities[id]?.robot?.root;
+        if (!root) return;
+        maxRadius = Math.max(maxRadius, Math.hypot(root.position.x - center.x, root.position.z - center.z));
+      });
+      return maxRadius;
     }
 
     function setMeetingView(viewName) {
@@ -3090,6 +3114,29 @@
       ent.mode = state.formation && ent.formationTarget ? 'forming' : fallbackMode;
     }
 
+    function prepareMeetingParticipants(ids) {
+      const validIds = [...new Set(ids)].filter(id => entities[id]);
+      state.meetingParticipants = validIds;
+      const active = new Set(validIds);
+      AGENT_ORDER.forEach(id => {
+        const ent = entities[id];
+        if (!ent) return;
+        if (active.has(id)) {
+          if (state.formation && ent.formationTarget) ent.mode = 'forming';
+        } else {
+          ent.mode = 'walkingToIdle';
+        }
+      });
+    }
+
+    function finishMeetingStage() {
+      state.meetingParticipants = [];
+      if (state.formation) applyFormation(state.formation, { adjustCamera: false });
+      if (!camera || state.activeSpeakerId) return;
+      const view = ['eye', 'top', 'side'].includes(state.meetingView) ? state.meetingView : 'eye';
+      setMeetingView(view);
+    }
+
     function applyFormation(name, { adjustCamera = true } = {}) {
       const formation = FORMATIONS[name];
       if (!formation) return;
@@ -3118,30 +3165,16 @@
       if (!ent || !camera) return;
       const root = ent.robot.root;
       const center = getSceneCenter(new THREE.Vector3());
-      const speakerFocus = new THREE.Vector3(root.position.x, 1.35, root.position.z);
-      let forward = new THREE.Vector3();
-      if (speakerId === 'scout') {
-        forward.set(center.x - root.position.x, 0, center.z - root.position.z);
-      } else {
-        const leaderRoot = entities.scout?.robot?.root;
-        if (leaderRoot) {
-          forward.set(leaderRoot.position.x - root.position.x, 0, leaderRoot.position.z - root.position.z);
-        }
-      }
-      if (forward.lengthSq() < 0.001) {
-        forward.set(-Math.sin(root.rotation.y), 0, -Math.cos(root.rotation.y));
-      }
-      if (forward.lengthSq() < 0.001) forward.set(0, 0, 1);
-      forward.normalize();
+      const span = getMeetingSpan(center);
       cinematicShot = {
         speakerId,
         start: performance.now(),
         duration: Math.max(2500, duration),
         startPos: camera.position.clone(),
         startTarget: controls ? controls.target.clone() : new THREE.Vector3(1.2, 0.5, 0.2),
-        speakerFocus,
-        forward,
-        center: center.clone()
+        center: center.clone(),
+        speakerPosition: new THREE.Vector3(root.position.x, 1.25, root.position.z),
+        span
       };
       cameraTransition = null;
       if (controls) controls.enabled = false;
@@ -3150,56 +3183,44 @@
     function updateCinematicShot(now, dt = 0.016) {
       if (!cinematicShot || !camera) return;
 
-      // 講者可能正在行去匯報位置，鏡頭焦點與環繞方向要即時跟住佢。
+      // 鏡頭只圍住會議參與者嘅平均位置同安全範圍運作，唔會跟住講者漂出場外。
+      const follow = 1 - Math.exp(-Math.max(dt, 0.001) * 6);
+      getSceneCenter(socialCenterVector);
+      cinematicShot.center.lerp(socialCenterVector, follow);
       const liveRoot = entities[cinematicShot.speakerId]?.robot?.root;
       if (liveRoot) {
-        const follow = 1 - Math.exp(-Math.max(dt, 0.001) * 7);
-        socialLookVector.set(liveRoot.position.x, 1.35, liveRoot.position.z);
-        cinematicShot.speakerFocus.lerp(socialLookVector, follow);
-        getSceneCenter(socialCenterVector);
-        cinematicShot.center.lerp(socialCenterVector, follow);
-        let forwardX = 0;
-        let forwardZ = 0;
-        if (cinematicShot.speakerId === 'scout') {
-          forwardX = socialCenterVector.x - liveRoot.position.x;
-          forwardZ = socialCenterVector.z - liveRoot.position.z;
-        } else {
-          const leaderRoot = entities.scout?.robot?.root;
-          if (leaderRoot) {
-            forwardX = leaderRoot.position.x - liveRoot.position.x;
-            forwardZ = leaderRoot.position.z - liveRoot.position.z;
-          }
-        }
-        const forwardLength = Math.hypot(forwardX, forwardZ);
-        if (forwardLength > 0.05) {
-          socialCameraVector.set(forwardX / forwardLength, 0, forwardZ / forwardLength);
-          const blendedForward = cinematicShot.forward.lerp(socialCameraVector, follow);
-          if (blendedForward.lengthSq() > 0.0001) blendedForward.normalize();
-        }
+        socialLookVector.set(liveRoot.position.x, 1.25, liveRoot.position.z);
+        cinematicShot.speakerPosition.lerp(socialLookVector, follow);
       }
+      cinematicShot.span = THREE.MathUtils.lerp(cinematicShot.span, getMeetingSpan(socialCenterVector), follow);
 
+      const framingDistance = THREE.MathUtils.clamp(cinematicShot.span * 1.22 + 2.4, 5.0, 8.8);
       const linear = Math.min(1, (now - cinematicShot.start) / cinematicShot.duration);
       const smooth = value => {
         const t = THREE.MathUtils.clamp(value, 0, 1);
         return t * t * (3 - 2 * t);
       };
-      const orbitT = smooth((linear - 0.16) / 0.84);
-      const angle = Math.PI * orbitT;
-      const cos = Math.cos(angle);
-      const sin = Math.sin(angle);
-      const orbitDirX = cinematicShot.forward.x * cos + cinematicShot.forward.z * sin;
-      const orbitDirZ = -cinematicShot.forward.x * sin + cinematicShot.forward.z * cos;
-      const dist = THREE.MathUtils.lerp(3.2, 9.8, orbitT);
-      const height = THREE.MathUtils.lerp(1.65, 6.8, orbitT);
-      socialOrbitVector.set(
-        cinematicShot.speakerFocus.x + orbitDirX * dist,
-        height,
-        cinematicShot.speakerFocus.z + orbitDirZ * dist
+      const orbitT = smooth((linear - 0.14) / 0.86);
+      const angle = THREE.MathUtils.lerp(-0.52, 0.52, orbitT);
+      const dist = THREE.MathUtils.lerp(Math.max(4.0, framingDistance * 0.78), framingDistance, orbitT);
+      const height = THREE.MathUtils.lerp(
+        1.75,
+        THREE.MathUtils.clamp(framingDistance * 0.55, 3.2, 4.8),
+        orbitT
       );
-      const approach = smooth(linear / 0.12);
+      socialOrbitVector.set(
+        cinematicShot.center.x + Math.sin(angle) * dist,
+        height,
+        cinematicShot.center.z + Math.cos(angle) * dist
+      );
+      const approach = smooth(linear / 0.14);
       camera.position.lerpVectors(cinematicShot.startPos, socialOrbitVector, approach);
-      socialSpeakerVector.lerpVectors(cinematicShot.speakerFocus, cinematicShot.center, orbitT);
-      socialSpeakerVector.y = THREE.MathUtils.lerp(1.35, 1.1, orbitT);
+      socialSpeakerVector.lerpVectors(
+        cinematicShot.center,
+        cinematicShot.speakerPosition,
+        0.42 * (1 - orbitT)
+      );
+      socialSpeakerVector.y = 1.25;
       socialTargetVector.lerpVectors(cinematicShot.startTarget, socialSpeakerVector, approach);
       if (controls) controls.target.copy(socialTargetVector);
       else camera.lookAt(socialTargetVector);
@@ -3230,6 +3251,7 @@
     function resetSpeakingStage({ returnToView = false } = {}) {
       clearSpeakingSimulation();
       state.activeSpeakerId = null;
+      state.meetingParticipants = [];
       cinematicShot = null;
       if (controls) controls.enabled = true;
       AGENT_ORDER.forEach(id => {
@@ -3251,6 +3273,7 @@
       applyFormation('semi', { adjustCamera: true });
       setMeetingView('eye');
       const speakers = ['atlas', 'nova', 'scout'];
+      prepareMeetingParticipants(speakers);
       const slot = 3200;
       speakers.forEach((id, index) => {
         simulationTimers.push(setTimeout(() => {
@@ -3261,6 +3284,7 @@
       });
       simulationTimers.push(setTimeout(() => {
         state.activeSpeakerId = null;
+        finishMeetingStage();
         showToast('模擬 3 人發言完成');
       }, speakers.length * slot + 100));
     }
@@ -3276,6 +3300,9 @@
         let desiredYaw;
         if (id === 'scout') {
           getSceneCenter(socialTargetVector);
+          if (Math.hypot(socialTargetVector.x - root.position.x, socialTargetVector.z - root.position.z) < 0.1) {
+            socialTargetVector.set(root.position.x, 1.2, root.position.z + 4);
+          }
           desiredYaw = computeFacingYaw(root.position.x, root.position.z, socialTargetVector.x, socialTargetVector.z);
           const scan = Math.sin(elapsed * 1.75) * 0.55;
           desiredYaw += scan;
