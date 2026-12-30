@@ -250,7 +250,7 @@
       </button>
       <span id="version-badge"
         class="glass-panel inline-flex items-center rounded-full px-2.5 py-1.5 text-[11px] sm:text-xs font-bold font-mono text-cyan-200 border border-cyan-400/30">
-        v3.10
+        v3.11
       </span>
       <button id="reload-version-btn" type="button"
         title="強制重新載入最新版本，並保留 API Key 與討論議題"
@@ -615,7 +615,7 @@
           <p id="dashboard-subtitle" class="mt-0.5 text-[11px] sm:text-xs text-slate-400">暫時完成的項目會保存在此瀏覽器，可隨時取回繼續。</p>
         </div>
         <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
-          <span id="dashboard-version" class="rounded-full bg-cyan-500/15 border border-cyan-400/30 px-2.5 py-1.5 text-[11px] font-mono font-bold text-cyan-200">v3.10</span>
+          <span id="dashboard-version" class="rounded-full bg-cyan-500/15 border border-cyan-400/30 px-2.5 py-1.5 text-[11px] font-mono font-bold text-cyan-200">v3.11</span>
           <button id="new-project-btn" type="button"
             class="min-h-10 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] px-3 py-2 text-xs font-bold text-slate-950 cursor-pointer whitespace-nowrap transition">
             ＋ 開新項目
@@ -739,17 +739,17 @@
   </div>
 
   <script>
-    const APP_VERSION = 'v3.10';
+    const APP_VERSION = 'v3.11';
     const PROJECT_DASHBOARD = {
-      elapsed: '2 小時 48 分',
-      totalTokens: 422152620,
-      inputTokens: 421341691,
-      outputTokens: 810929,
-      reasoningTokens: 367337,
-      estimatedCostUsd: 1.994700522,
-      estimatedCostHkd: 15.5586640716,
+      elapsed: '2 小時 50 分',
+      totalTokens: 437702665,
+      inputTokens: 436875901,
+      outputTokens: 826764,
+      reasoningTokens: 372425,
+      estimatedCostUsd: 2.052065118,
+      estimatedCostHkd: 16.0061079204,
       model: 'DeepSeek-V4.1-Flash-1214',
-      completedAt: '2026-12-31 00:15 HKT'
+      completedAt: '2026-12-31 00:24 HKT'
     };
 
     // =========================================================
@@ -3219,16 +3219,56 @@
     }
 
     function addTalkingMouth(headGroup, yPos, zPos) {
-      const mouth = new THREE.Mesh(
-        new THREE.SphereGeometry(0.14, 16, 12),
-        new THREE.MeshBasicMaterial({ color: 0xe11d48, depthTest: false, depthWrite: false })
-      );
+      const mouth = new THREE.Group();
+      mouth.name = 'talking-mouth';
+      const flatMaterial = color => new THREE.MeshBasicMaterial({
+        color,
+        depthTest: false,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+      const lipMaterial = flatMaterial(0xe11d48);
+      const cavityMaterial = flatMaterial(0x4c0519);
+      const teethMaterial = flatMaterial(0xfffbeb);
+      const tongueMaterial = flatMaterial(0xbe123c);
+
+      const cavity = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), cavityMaterial);
+      cavity.name = 'mouth-cavity';
+      cavity.position.set(0, 0, 0.005);
+      cavity.scale.set(0.115, 0.11, 0.035);
+      cavity.renderOrder = 8;
+      mouth.add(cavity);
+
+      const tongue = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), tongueMaterial);
+      tongue.name = 'tongue';
+      tongue.position.set(0, -0.058, -0.012);
+      tongue.scale.set(0.075, 0.05, 0.028);
+      tongue.renderOrder = 9;
+      mouth.add(tongue);
+
+      const teeth = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.032, 0.02), teethMaterial);
+      teeth.name = 'upper-teeth';
+      teeth.position.set(0, 0.055, -0.024);
+      teeth.renderOrder = 10;
+      mouth.add(teeth);
+
+      const lips = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.028, 10, 24), lipMaterial);
+      lips.name = 'lips';
+      lips.position.set(0, 0, -0.035);
+      lips.renderOrder = 11;
+      mouth.add(lips);
+
       mouth.position.set(0, yPos, zPos);
-      mouth.scale.set(1.05, 0.25, 0.5);
+      mouth.scale.set(1.05, 0.25, 1);
       mouth.userData.baseZ = zPos;
-      mouth.renderOrder = 10;
-      mouth.castShadow = false;
-      mouth.receiveShadow = false;
+      mouth.userData.lipMaterial = lipMaterial;
+      mouth.userData.cavityMaterial = cavityMaterial;
+      mouth.userData.parts = { lips, cavity, teeth, tongue };
+      mouth.traverse(part => {
+        if (!part.isMesh) return;
+        part.castShadow = false;
+        part.receiveShadow = false;
+      });
       mouth.visible = false;
       headGroup.add(mouth);
       return mouth;
