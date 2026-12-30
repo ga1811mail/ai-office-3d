@@ -250,7 +250,7 @@
       </button>
       <span id="version-badge"
         class="glass-panel inline-flex items-center rounded-full px-2.5 py-1.5 text-[11px] sm:text-xs font-bold font-mono text-cyan-200 border border-cyan-400/30">
-        v3.11
+        v3.12
       </span>
       <button id="reload-version-btn" type="button"
         title="強制重新載入最新版本，並保留 API Key 與討論議題"
@@ -615,7 +615,7 @@
           <p id="dashboard-subtitle" class="mt-0.5 text-[11px] sm:text-xs text-slate-400">暫時完成的項目會保存在此瀏覽器，可隨時取回繼續。</p>
         </div>
         <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
-          <span id="dashboard-version" class="rounded-full bg-cyan-500/15 border border-cyan-400/30 px-2.5 py-1.5 text-[11px] font-mono font-bold text-cyan-200">v3.11</span>
+          <span id="dashboard-version" class="rounded-full bg-cyan-500/15 border border-cyan-400/30 px-2.5 py-1.5 text-[11px] font-mono font-bold text-cyan-200">v3.12</span>
           <button id="new-project-btn" type="button"
             class="min-h-10 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] px-3 py-2 text-xs font-bold text-slate-950 cursor-pointer whitespace-nowrap transition">
             ＋ 開新項目
@@ -739,17 +739,17 @@
   </div>
 
   <script>
-    const APP_VERSION = 'v3.11';
+    const APP_VERSION = 'v3.12';
     const PROJECT_DASHBOARD = {
-      elapsed: '2 小時 50 分',
-      totalTokens: 437702665,
-      inputTokens: 436875901,
-      outputTokens: 826764,
-      reasoningTokens: 372425,
-      estimatedCostUsd: 2.052065118,
-      estimatedCostHkd: 16.0061079204,
+      elapsed: '2 小時 54 分',
+      totalTokens: 472549784,
+      inputTokens: 471695308,
+      outputTokens: 854476,
+      reasoningTokens: 381409,
+      estimatedCostUsd: 2.176473768,
+      estimatedCostHkd: 16.9764953904,
       model: 'DeepSeek-V4.1-Flash-1214',
-      completedAt: '2026-12-31 00:24 HKT'
+      completedAt: '2026-12-31 00:34 HKT'
     };
 
     // =========================================================
@@ -3219,59 +3219,104 @@
     }
 
     function addTalkingMouth(headGroup, yPos, zPos) {
-      const mouth = new THREE.Group();
-      mouth.name = 'talking-mouth';
+      const mouthGroup = new THREE.Group();
+      mouthGroup.name = 'talking-mouth';
+      mouthGroup.position.set(0, yPos, zPos);
       const flatMaterial = color => new THREE.MeshBasicMaterial({
         color,
         depthTest: false,
         depthWrite: false,
         side: THREE.DoubleSide
       });
-      const lipMaterial = flatMaterial(0xe11d48);
-      const cavityMaterial = flatMaterial(0x4c0519);
-      const teethMaterial = flatMaterial(0xfffbeb);
-      const tongueMaterial = flatMaterial(0xbe123c);
 
-      const cavity = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), cavityMaterial);
-      cavity.name = 'mouth-cavity';
-      cavity.position.set(0, 0, 0.005);
-      cavity.scale.set(0.115, 0.11, 0.035);
-      cavity.renderOrder = 8;
-      mouth.add(cavity);
+      const closedLine = new THREE.Mesh(
+        new THREE.TorusGeometry(0.085, 0.015, 8, 20, Math.PI),
+        flatMaterial(0x3b1f1e)
+      );
+      closedLine.name = 'closed-smile-line';
+      closedLine.rotation.z = Math.PI;
+      closedLine.position.set(0, 0.025, 0.01);
+      closedLine.renderOrder = 10;
+      mouthGroup.add(closedLine);
 
-      const tongue = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), tongueMaterial);
+      const openGroup = new THREE.Group();
+      openGroup.name = 'open-mouth';
+      openGroup.visible = false;
+
+      const cavity = new THREE.Mesh(new THREE.SphereGeometry(0.095, 16, 16), flatMaterial(0x450a0a));
+      cavity.name = 'cavity';
+      cavity.scale.set(1.18, 0.85, 0.35);
+      cavity.renderOrder = 9;
+      openGroup.add(cavity);
+
+      const upperLip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.028, 0.04), flatMaterial(0x7f1d1d));
+      upperLip.name = 'upper-lip';
+      upperLip.position.set(0, 0.068, 0.02);
+      upperLip.renderOrder = 11;
+      openGroup.add(upperLip);
+
+      const lowerLip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.028, 0.04), flatMaterial(0x7f1d1d));
+      lowerLip.name = 'lower-lip';
+      lowerLip.position.set(0, -0.068, 0.02);
+      lowerLip.renderOrder = 11;
+      openGroup.add(lowerLip);
+
+      const tongue = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 12), flatMaterial(0xfb7185));
       tongue.name = 'tongue';
-      tongue.position.set(0, -0.058, -0.012);
-      tongue.scale.set(0.075, 0.05, 0.028);
-      tongue.renderOrder = 9;
-      mouth.add(tongue);
+      tongue.scale.set(1.15, 0.62, 0.35);
+      tongue.position.set(0, -0.042, 0.024);
+      tongue.renderOrder = 10;
+      openGroup.add(tongue);
 
-      const teeth = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.032, 0.02), teethMaterial);
-      teeth.name = 'upper-teeth';
-      teeth.position.set(0, 0.055, -0.024);
-      teeth.renderOrder = 10;
-      mouth.add(teeth);
-
-      const lips = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.028, 10, 24), lipMaterial);
-      lips.name = 'lips';
-      lips.position.set(0, 0, -0.035);
-      lips.renderOrder = 11;
-      mouth.add(lips);
-
-      mouth.position.set(0, yPos, zPos);
-      mouth.scale.set(1.05, 0.25, 1);
-      mouth.userData.baseZ = zPos;
-      mouth.userData.lipMaterial = lipMaterial;
-      mouth.userData.cavityMaterial = cavityMaterial;
-      mouth.userData.parts = { lips, cavity, teeth, tongue };
-      mouth.traverse(part => {
+      mouthGroup.add(openGroup);
+      mouthGroup.userData.baseZ = zPos;
+      mouthGroup.userData.closedLine = closedLine;
+      mouthGroup.userData.openGroup = openGroup;
+      mouthGroup.userData.parts = { closedLine, openGroup, cavity, upperLip, lowerLip, tongue };
+      mouthGroup.traverse(part => {
         if (!part.isMesh) return;
         part.castShadow = false;
         part.receiveShadow = false;
       });
-      mouth.visible = false;
-      headGroup.add(mouth);
-      return mouth;
+      headGroup.add(mouthGroup);
+      return { group: mouthGroup, closedLine, openGroup, cavity, upperLip, lowerLip, tongue };
+    }
+
+    function setMouthClosed(mouth) {
+      if (!mouth) return;
+      mouth.group.visible = true;
+      mouth.closedLine.visible = true;
+      mouth.openGroup.visible = false;
+      mouth.openGroup.scale.set(1, 1, 1);
+      mouth.tongue.position.y = -0.042;
+      mouth.upperLip.position.y = 0.068;
+      mouth.lowerLip.position.y = -0.068;
+    }
+
+    function updateTalkingMouth(mouth, speaking, elapsed, idx) {
+      if (!mouth) return;
+      mouth.group.visible = true;
+      if (!speaking) {
+        setMouthClosed(mouth);
+        return;
+      }
+      const openAmount =
+        (Math.sin(elapsed * 13 + idx) * 0.5 + 0.5) *
+        (Math.sin(elapsed * 4.5 + idx * 0.7) * 0.35 + 0.65);
+      if (openAmount < 0.16) {
+        setMouthClosed(mouth);
+        return;
+      }
+      mouth.closedLine.visible = false;
+      mouth.openGroup.visible = true;
+      mouth.openGroup.scale.set(
+        0.85 + openAmount * 0.28,
+        0.28 + openAmount * 0.98,
+        1
+      );
+      mouth.tongue.position.y = -0.042 - openAmount * 0.016;
+      mouth.upperLip.position.y = 0.068 + openAmount * 0.012;
+      mouth.lowerLip.position.y = -0.068 - openAmount * 0.012;
     }
 
     function buildAnimalAgent(agent) {
@@ -3425,7 +3470,7 @@
         peacock: [0.96, -0.60]
       };
       const mouthPos = mouthPositions[agent.animal] || [0.87, -0.65];
-      const mouthMesh = addTalkingMouth(torsoGroup, mouthPos[0], mouthPos[1]);
+      const mouth = addTalkingMouth(torsoGroup, mouthPos[0], mouthPos[1]);
 
       const nameBadge = createNameBadge(`${agent.emoji} ${agent.name}`, agent.colorCss);
       const badgeWorldY = agent.animal === 'peacock' ? 2.58 : 2.26;
@@ -3451,7 +3496,8 @@
         leftArmPivot,
         rightArmPivot,
         armMeshes: [leftArmMesh, rightArmMesh],
-        mouthMesh,
+        mouthMesh: mouth.group,
+        mouth,
         nameBadge,
         eyePupils
       };
@@ -3707,8 +3753,8 @@
       if (state.activeSpeakerId === agentId) {
         state.activeSpeakerId = null;
       }
-      const mouth = entities[agentId]?.robot?.mouthMesh;
-      if (mouth) mouth.visible = false;
+      const mouth = entities[agentId]?.robot?.mouth;
+      if (mouth) setMouthClosed(mouth);
     }
 
     function clearSpeakingSimulation() {
@@ -3724,8 +3770,8 @@
       cinematicShot = null;
       if (controls) controls.enabled = true;
       AGENT_ORDER.forEach(id => {
-        const mouth = entities[id]?.robot?.mouthMesh;
-        if (mouth) mouth.visible = false;
+        const mouth = entities[id]?.robot?.mouth;
+        if (mouth) setMouthClosed(mouth);
       });
       if (returnToView) {
         setMeetingView(state.meetingView || 'eye');
@@ -3797,12 +3843,12 @@
       const isSpeaker = state.activeSpeakerId === id;
       const speakerEnt = state.activeSpeakerId ? entities[state.activeSpeakerId] : null;
       let gazeSide = 0;
+      updateTalkingMouth(robot.mouth, false, elapsed, idx);
       const inMeeting = state.meetingParticipants.length === 0 || state.meetingParticipants.includes(id);
 
       if (!inMeeting) {
         root.rotation.x = THREE.MathUtils.lerp(root.rotation.x, 0, dt * 5);
         robot.torsoGroup.rotation.y = THREE.MathUtils.lerp(robot.torsoGroup.rotation.y, 0, dt * 5);
-        if (robot.mouthMesh) robot.mouthMesh.visible = false;
         robot.leftArmPivot.rotation.x = THREE.MathUtils.lerp(robot.leftArmPivot.rotation.x, 0, dt * 6);
         robot.rightArmPivot.rotation.x = THREE.MathUtils.lerp(robot.rightArmPivot.rotation.x, 0, dt * 6);
         robot.leftArmPivot.rotation.z = THREE.MathUtils.lerp(robot.leftArmPivot.rotation.z, 0, dt * 6);
@@ -3856,12 +3902,7 @@
           Math.sin(elapsed * 1.9 + idx) * 0.12,
           dt * 4
         );
-        if (robot.mouthMesh) {
-          robot.mouthMesh.visible = true;
-          const mouthOpen = 0.25 + Math.abs(Math.sin(elapsed * 14)) * 0.9;
-          robot.mouthMesh.scale.y = mouthOpen;
-          robot.mouthMesh.position.z = robot.mouthMesh.userData.baseZ - (mouthOpen - 0.25) * 0.035;
-        }
+        updateTalkingMouth(robot.mouth, true, elapsed, idx);
         const talkWave = Math.sin(elapsed * 10.5 + idx);
         robot.leftArmPivot.rotation.x = THREE.MathUtils.lerp(robot.leftArmPivot.rotation.x, -0.68 + talkWave * 0.48, dt * 8);
         robot.rightArmPivot.rotation.x = THREE.MathUtils.lerp(robot.rightArmPivot.rotation.x, -0.68 - talkWave * 0.48, dt * 8);
@@ -3877,7 +3918,6 @@
         root.rotation.y = lerpAngle(root.rotation.y, desiredYaw, 1 - Math.exp(-dt * 14));
         root.rotation.x = THREE.MathUtils.lerp(root.rotation.x, Math.sin(elapsed * 4.4 + idx) * 0.045, dt * 5);
         robot.torsoGroup.rotation.y = THREE.MathUtils.lerp(robot.torsoGroup.rotation.y, 0, dt * 5);
-        if (robot.mouthMesh) robot.mouthMesh.visible = false;
         const diff = normalizeAngle(desiredYaw - root.rotation.y);
         gazeSide = THREE.MathUtils.clamp(diff / 0.7, -1, 1);
         robot.leftArmPivot.rotation.z = THREE.MathUtils.lerp(robot.leftArmPivot.rotation.z, 0, dt * 5);
@@ -3889,7 +3929,6 @@
       } else {
         root.rotation.x = THREE.MathUtils.lerp(root.rotation.x, 0, dt * 5);
         robot.torsoGroup.rotation.y = THREE.MathUtils.lerp(robot.torsoGroup.rotation.y, 0, dt * 5);
-        if (robot.mouthMesh) robot.mouthMesh.visible = false;
         robot.leftArmPivot.rotation.z = THREE.MathUtils.lerp(robot.leftArmPivot.rotation.z, 0, dt * 5);
         robot.rightArmPivot.rotation.z = THREE.MathUtils.lerp(robot.rightArmPivot.rotation.z, 0, dt * 5);
         if (robot.armMeshes) {
