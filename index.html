@@ -173,7 +173,7 @@
       </button>
       <span id="version-badge"
         class="glass-panel inline-flex items-center rounded-full px-2.5 py-1.5 text-[11px] sm:text-xs font-bold font-mono text-cyan-200 border border-cyan-400/30">
-        v3.4
+        v3.5
       </span>
       <button id="reload-version-btn" type="button"
         title="強制重新載入最新版本，並保留 API Key 與討論議題"
@@ -536,7 +536,7 @@
           <p id="dashboard-subtitle" class="mt-0.5 text-[11px] sm:text-xs text-slate-400">暫時完成的項目會保存在此瀏覽器，可隨時取回繼續。</p>
         </div>
         <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
-          <span id="dashboard-version" class="rounded-full bg-cyan-500/15 border border-cyan-400/30 px-2.5 py-1.5 text-[11px] font-mono font-bold text-cyan-200">v3.4</span>
+          <span id="dashboard-version" class="rounded-full bg-cyan-500/15 border border-cyan-400/30 px-2.5 py-1.5 text-[11px] font-mono font-bold text-cyan-200">v3.5</span>
           <button id="new-project-btn" type="button"
             class="min-h-10 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] px-3 py-2 text-xs font-bold text-slate-950 cursor-pointer whitespace-nowrap transition">
             ＋ 開新項目
@@ -660,17 +660,17 @@
   </div>
 
   <script>
-    const APP_VERSION = 'v3.4';
+    const APP_VERSION = 'v3.5';
     const PROJECT_DASHBOARD = {
-      elapsed: '2 小時 14 分',
-      totalTokens: 270216788,
-      inputTokens: 269637511,
-      outputTokens: 579277,
-      reasoningTokens: 254055,
-      estimatedCostUsd: 1.376250642,
-      estimatedCostHkd: 10.7347550076,
+      elapsed: '2 小時 18 分',
+      totalTokens: 281336568,
+      inputTokens: 280723690,
+      outputTokens: 612878,
+      reasoningTokens: 271595,
+      estimatedCostUsd: 1.43228094,
+      estimatedCostHkd: 11.171791332,
       model: 'DeepSeek-V4.1-Flash-1214',
-      completedAt: '2026-12-30 17:33 HKT'
+      completedAt: '2026-12-30 17:45 HKT'
     };
 
     // =========================================================
@@ -1830,7 +1830,7 @@
       el.outputContent.scrollTop = el.outputContent.scrollHeight;
 
       try {
-        startSpeaking('scout', { duration: 10000 });
+        startSpeaking('scout');
         const result = await streamAgent(AGENTS.scout, comment, '', state.abortController.signal, answerPrompt);
         stopTimer();
         if (!state.abortController.signal.aborted) {
@@ -2553,7 +2553,7 @@
           el.outputContent.textContent += `\n\n━━━ ${agent.emoji} ${agent.name}（${agent.role}）━━━\n`;
           el.outputContent.scrollTop = el.outputContent.scrollHeight;
 
-          startSpeaking(id, { duration: id === 'scout' ? 14000 : 11000 });
+          startSpeaking(id);
           let result;
           try {
             result = await streamAgent(agent, task, teamTranscript, state.abortController.signal);
@@ -2614,12 +2614,9 @@
     const clickableMeshes = [];
     let cameraTransition = null;
     let cinematicShot = null;
+    const SPEAK_DURATION = 11000;
     const simulationTimers = [];
-    const socialLookVector = new THREE.Vector3();
-    const socialSpeakerVector = new THREE.Vector3();
     const socialTargetVector = new THREE.Vector3();
-    const socialCenterVector = new THREE.Vector3();
-    const socialOrbitVector = new THREE.Vector3();
 
     const FORMATIONS = {
       line: {
@@ -3074,16 +3071,6 @@
       return target;
     }
 
-    function getMeetingSpan(center) {
-      let maxRadius = 0;
-      getMeetingMemberIds().forEach(id => {
-        const root = entities[id]?.robot?.root;
-        if (!root) return;
-        maxRadius = Math.max(maxRadius, Math.hypot(root.position.x - center.x, root.position.z - center.z));
-      });
-      return maxRadius;
-    }
-
     function setMeetingView(viewName) {
       const preset = MEETING_VIEWS[viewName];
       if (!preset || !camera) return;
@@ -3160,77 +3147,94 @@
       }
     }
 
-    function startCinematicShot(speakerId, duration = 11000) {
+    function getLockedCameraAzimuth(agentId) {
+      const ent = entities[agentId];
+      if (state.formation && ent?.formationTarget) {
+        // formationTarget.rotY 係角色固定面向；加 PI 轉成鏡頭前方方位角。
+        return normalizeAngle(ent.formationTarget.rotY + Math.PI);
+      }
+      return agentId === 'scout' ? 0 : Math.PI;
+    }
+
+    function startCinematicShot(speakerId, duration = SPEAK_DURATION) {
       const ent = entities[speakerId];
       if (!ent || !camera) return;
-      const root = ent.robot.root;
-      const center = getSceneCenter(new THREE.Vector3());
-      const span = getMeetingSpan(center);
       cinematicShot = {
         speakerId,
         start: performance.now(),
-        duration: Math.max(2500, duration),
-        startPos: camera.position.clone(),
-        startTarget: controls ? controls.target.clone() : new THREE.Vector3(1.2, 0.5, 0.2),
-        center: center.clone(),
-        speakerPosition: new THREE.Vector3(root.position.x, 1.25, root.position.z),
-        span
+        speakDuration: Math.max(2500, duration),
+        baseRot: getLockedCameraAzimuth(speakerId)
       };
       cameraTransition = null;
       if (controls) controls.enabled = false;
     }
 
-    function updateCinematicShot(now, dt = 0.016) {
+    function updateCinematicShot(now) {
       if (!cinematicShot || !camera) return;
-
-      // 鏡頭只圍住會議參與者嘅平均位置同安全範圍運作，唔會跟住講者漂出場外。
-      const follow = 1 - Math.exp(-Math.max(dt, 0.001) * 6);
-      getSceneCenter(socialCenterVector);
-      cinematicShot.center.lerp(socialCenterVector, follow);
-      const liveRoot = entities[cinematicShot.speakerId]?.robot?.root;
-      if (liveRoot) {
-        socialLookVector.set(liveRoot.position.x, 1.25, liveRoot.position.z);
-        cinematicShot.speakerPosition.lerp(socialLookVector, follow);
-      }
-      cinematicShot.span = THREE.MathUtils.lerp(cinematicShot.span, getMeetingSpan(socialCenterVector), follow);
-
-      const framingDistance = THREE.MathUtils.clamp(cinematicShot.span * 1.22 + 2.4, 5.0, 8.8);
-      const linear = Math.min(1, (now - cinematicShot.start) / cinematicShot.duration);
+      const speakDuration = cinematicShot.speakDuration || SPEAK_DURATION;
+      const speakTimer = Math.max(0, now - cinematicShot.start);
+      const p = Math.min(speakTimer / speakDuration, 1);
       const smooth = value => {
         const t = THREE.MathUtils.clamp(value, 0, 1);
         return t * t * (3 - 2 * t);
       };
-      const orbitT = smooth((linear - 0.14) / 0.86);
-      const angle = THREE.MathUtils.lerp(-0.52, 0.52, orbitT);
-      const dist = THREE.MathUtils.lerp(Math.max(4.0, framingDistance * 0.78), framingDistance, orbitT);
-      const height = THREE.MathUtils.lerp(
-        1.75,
-        THREE.MathUtils.clamp(framingDistance * 0.55, 3.2, 4.8),
-        orbitT
+
+      let dist;
+      let camY;
+      let focusY;
+      let focusLerp;
+      if (p < 0.25) {
+        // 階段 1：短暫正面大頭對嘴特寫。
+        const t = smooth(p / 0.25);
+        dist = THREE.MathUtils.lerp(4.2, 2.65, t);
+        camY = THREE.MathUtils.lerp(1.9, 1.48, t);
+        focusY = THREE.MathUtils.lerp(1.15, 1.38, t);
+        focusLerp = 0.0;
+      } else if (p < 0.65) {
+        // 階段 2：拉遠睇講者與周圍開會人員反應。
+        const t = smooth((p - 0.25) / 0.4);
+        dist = THREE.MathUtils.lerp(2.65, 6.2, t);
+        camY = THREE.MathUtils.lerp(1.48, 3.1, t);
+        focusY = THREE.MathUtils.lerp(1.38, 1.05, t);
+        focusLerp = THREE.MathUtils.lerp(0.0, 0.32, t);
+      } else {
+        // 階段 3：收斂返講者全身正前方，穩定停留。
+        const t = smooth((p - 0.65) / 0.35);
+        dist = THREE.MathUtils.lerp(6.2, 4.3, t);
+        camY = THREE.MathUtils.lerp(3.1, 1.65, t);
+        focusY = THREE.MathUtils.lerp(1.05, 1.02, t);
+        focusLerp = THREE.MathUtils.lerp(0.32, 0.0, t);
+      }
+
+      const m = entities[cinematicShot.speakerId]?.robot?.root;
+      if (!m) {
+        cinematicShot = null;
+        if (controls) controls.enabled = true;
+        return;
+      }
+      const baseRot = cinematicShot.baseRot;
+      const speakerFocus = new THREE.Vector3(m.position.x, m.position.y + focusY, m.position.z);
+      const groupFocus = new THREE.Vector3(m.position.x * 0.35, 1.0, m.position.z * 0.35);
+      const targetPt = speakerFocus.clone().lerp(groupFocus, focusLerp);
+      const targetCam = new THREE.Vector3(
+        m.position.x + Math.sin(baseRot) * dist,
+        camY,
+        m.position.z + Math.cos(baseRot) * dist
       );
-      socialOrbitVector.set(
-        cinematicShot.center.x + Math.sin(angle) * dist,
-        height,
-        cinematicShot.center.z + Math.cos(angle) * dist
-      );
-      const approach = smooth(linear / 0.14);
-      camera.position.lerpVectors(cinematicShot.startPos, socialOrbitVector, approach);
-      socialSpeakerVector.lerpVectors(
-        cinematicShot.center,
-        cinematicShot.speakerPosition,
-        0.42 * (1 - orbitT)
-      );
-      socialSpeakerVector.y = 1.25;
-      socialTargetVector.lerpVectors(cinematicShot.startTarget, socialSpeakerVector, approach);
-      if (controls) controls.target.copy(socialTargetVector);
-      else camera.lookAt(socialTargetVector);
-      if (linear >= 1) {
+      if (controls) {
+        controls.target.lerp(targetPt, 0.09);
+        camera.position.lerp(targetCam, 0.085);
+      } else {
+        camera.position.lerp(targetCam, 0.085);
+        camera.lookAt(targetPt);
+      }
+      if (p >= 1) {
         cinematicShot = null;
         if (controls) controls.enabled = true;
       }
     }
 
-    function startSpeaking(agentId, { duration = 11000 } = {}) {
+    function startSpeaking(agentId, { duration = SPEAK_DURATION } = {}) {
       if (!entities[agentId]) return;
       state.activeSpeakerId = agentId;
       startCinematicShot(agentId, duration);
@@ -3402,7 +3406,7 @@
         controls.enableDamping = true;
         controls.target.set(1.2, 0.5, 0.2);
         controls.maxPolarAngle = Math.PI / 2.15;
-        controls.minDistance = 7.5;
+        controls.minDistance = 2.4;
         controls.maxDistance = 36;
         controls.update();
       }
@@ -3608,7 +3612,7 @@
 
       const now = performance.now();
       if (cinematicShot) {
-        updateCinematicShot(now, dt);
+        updateCinematicShot(now);
       } else if (cameraTransition && camera) {
         const linear = Math.min(1, (now - cameraTransition.start) / cameraTransition.duration);
         const smooth = linear * linear * (3 - 2 * linear);
