@@ -76,6 +76,60 @@
     @media (prefers-reduced-motion: reduce) {
       .demo-loader { animation: demo-pulse 1.4s ease-in-out infinite; }
     }
+    .stage-controls {
+      max-width: calc(100vw - 24px);
+    }
+    .stage-btn {
+      min-height: 34px;
+      padding: 5px 10px;
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.72);
+      color: #cbd5e1;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.2;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background 150ms ease, border-color 150ms ease, color 150ms ease, transform 120ms ease;
+    }
+    .stage-btn:hover {
+      background: rgba(30, 41, 59, 0.95);
+      border-color: rgba(148, 163, 184, 0.42);
+      color: #f8fafc;
+    }
+    .stage-btn:active { transform: scale(0.98); }
+    .stage-btn:focus-visible {
+      outline: 2px solid #34d399;
+      outline-offset: 2px;
+    }
+    .stage-btn.is-active {
+      background: rgba(16, 185, 129, 0.2);
+      border-color: rgba(52, 211, 153, 0.52);
+      color: #a7f3d0;
+    }
+    .stage-btn-primary {
+      background: rgba(251, 191, 36, 0.16);
+      border-color: rgba(251, 191, 36, 0.42);
+      color: #fde68a;
+    }
+    @media (max-width: 639px) {
+      #stage-controls.stage-controls {
+        width: calc(100vw - 24px);
+        max-width: calc(100vw - 24px);
+        padding: 7px 8px;
+        gap: 5px 6px;
+        border-radius: 14px;
+      }
+      #stage-controls .stage-btn {
+        min-height: 30px;
+        padding: 4px 8px;
+        font-size: 10.5px;
+      }
+      #stage-controls > span[aria-hidden="true"] {
+        display: none;
+      }
+    }
   </style>
 </head>
 <body>
@@ -119,7 +173,7 @@
       </button>
       <span id="version-badge"
         class="glass-panel inline-flex items-center rounded-full px-2.5 py-1.5 text-[11px] sm:text-xs font-bold font-mono text-cyan-200 border border-cyan-400/30">
-        v3.1
+        v3.2
       </span>
       <button id="reload-version-btn" type="button"
         title="強制重新載入最新版本，並保留 API Key 與討論議題"
@@ -138,6 +192,25 @@
       </button>
     </div>
   </header>
+
+  <!-- 隊伍陣型、開會視角與模擬發言控制 -->
+  <section id="stage-controls" class="stage-controls glass-panel fixed left-1/2 -translate-x-1/2 top-[174px] sm:top-[92px] z-20 rounded-2xl px-3 py-2 flex flex-wrap items-center justify-center gap-2" aria-label="隊伍陣型與開會視角">
+    <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="隊伍陣型">
+      <span class="px-1 text-[10px] font-bold text-slate-400">陣型</span>
+      <button type="button" class="stage-btn formation-btn" data-formation="line">一字</button>
+      <button type="button" class="stage-btn formation-btn" data-formation="v">V 隊形</button>
+      <button type="button" class="stage-btn formation-btn" data-formation="semi">半圓開會</button>
+      <button type="button" class="stage-btn formation-btn" data-formation="rows">前後兩排</button>
+    </div>
+    <span class="hidden sm:block h-5 w-px bg-slate-700/70" aria-hidden="true"></span>
+    <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="開會視角">
+      <span class="px-1 text-[10px] font-bold text-slate-400">視角</span>
+      <button type="button" class="stage-btn view-btn" data-view="eye">👁 平視</button>
+      <button type="button" class="stage-btn view-btn" data-view="top">🦅 俯視</button>
+      <button type="button" class="stage-btn view-btn" data-view="side">🔄 側角</button>
+    </div>
+    <button id="simulate-speaking-btn" type="button" class="stage-btn stage-btn-primary">🎬 模擬 3 人發言</button>
+  </section>
 
   <!-- Toast 通知 -->
   <div id="toast"
@@ -463,7 +536,7 @@
           <p id="dashboard-subtitle" class="mt-0.5 text-[11px] sm:text-xs text-slate-400">暫時完成的項目會保存在此瀏覽器，可隨時取回繼續。</p>
         </div>
         <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
-          <span id="dashboard-version" class="rounded-full bg-cyan-500/15 border border-cyan-400/30 px-2.5 py-1.5 text-[11px] font-mono font-bold text-cyan-200">v3.1</span>
+          <span id="dashboard-version" class="rounded-full bg-cyan-500/15 border border-cyan-400/30 px-2.5 py-1.5 text-[11px] font-mono font-bold text-cyan-200">v3.2</span>
           <button id="new-project-btn" type="button"
             class="min-h-10 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] px-3 py-2 text-xs font-bold text-slate-950 cursor-pointer whitespace-nowrap transition">
             ＋ 開新項目
@@ -587,17 +660,17 @@
   </div>
 
   <script>
-    const APP_VERSION = 'v3.1';
+    const APP_VERSION = 'v3.2';
     const PROJECT_DASHBOARD = {
-      elapsed: '1 小時 59 分',
-      totalTokens: 222964497,
-      inputTokens: 222560109,
-      outputTokens: 404388,
-      reasoningTokens: 156739,
-      estimatedCostUsd: 0.977859774,
-      estimatedCostHkd: 7.6273062372,
+      elapsed: '2 小時 8 分',
+      totalTokens: 255160600,
+      inputTokens: 254657110,
+      outputTokens: 503490,
+      reasoningTokens: 211847,
+      estimatedCostUsd: 1.279018644,
+      estimatedCostHkd: 9.9763454232,
       model: 'DeepSeek-V4.1-Flash-1214',
-      completedAt: '2026-12-29 23:46 HKT'
+      completedAt: '2026-12-30 13:17 HKT'
     };
 
     // =========================================================
@@ -764,13 +837,17 @@
       ceoComments: [],
       lastLeaderReport: '',
       currentProjectId: null,
-      currentDiagramSvg: ''
+      currentDiagramSvg: '',
+      formation: '',
+      meetingView: '',
+      activeSpeakerId: null
     };
 
     const el = {
       container: document.getElementById('canvas-container'),
       versionBadge: document.getElementById('version-badge'),
       reloadVersionBtn: document.getElementById('reload-version-btn'),
+      simulateSpeakingBtn: document.getElementById('simulate-speaking-btn'),
       openDashboardBtn: document.getElementById('open-dashboard-btn'),
       saveProjectBtn: document.getElementById('save-project-btn'),
       pauseProjectBtn: document.getElementById('pause-project-btn'),
@@ -1022,6 +1099,7 @@
       state.isPaused = false;
       state.activeQueue = [];
       stopTimer();
+      resetSpeakingStage({ returnToView: true });
       setStreamingUI(false, statusText, 0);
       AGENT_ORDER.forEach(id => {
         if (entities[id]) entities[id].mode = 'walkingToIdle';
@@ -1082,6 +1160,12 @@
       state.ceoComments = [];
       state.currentDiagramSvg = '';
       renderStoredDiagram('');
+      resetSpeakingStage();
+      state.formation = '';
+      state.meetingView = '';
+      updateFormationButtons();
+      updateViewButtons();
+      setMeetingView('overview');
       state.selectedAgentIds = ['atlas', 'nova', 'scout'];
       el.taskInput.value = '';
       try { localStorage.removeItem(STORAGE_KEY_TASK); } catch (_) {}
@@ -1262,11 +1346,15 @@
         el.runSelectedBtn.textContent = `開始討論（已選 ${ids.length} 人）`;
       }
       if (typeof entities !== 'undefined') {
-        AGENT_ORDER.forEach(id => {
-          const ent = entities[id];
-          if (!ent || state.isRunning) return;
-          ent.mode = ids.includes(id) ? 'walkingToDesk' : 'walkingToIdle';
-        });
+        if (state.formation && !state.isRunning) {
+          applyFormation(state.formation, { adjustCamera: false });
+        } else {
+          AGENT_ORDER.forEach(id => {
+            const ent = entities[id];
+            if (!ent || state.isRunning) return;
+            ent.mode = ids.includes(id) ? 'walkingToDesk' : 'walkingToIdle';
+          });
+        }
       }
     }
 
@@ -1369,6 +1457,7 @@
       state.isPaused = false;
       state.activeQueue = [];
       stopTimer();
+      resetSpeakingStage({ returnToView: true });
       setStreamingUI(false, '已手動停止', 0);
     });
 
@@ -1728,6 +1817,7 @@
       el.outputContent.scrollTop = el.outputContent.scrollHeight;
 
       try {
+        startSpeaking('scout', { duration: 10000 });
         const result = await streamAgent(AGENTS.scout, comment, '', state.abortController.signal, answerPrompt);
         stopTimer();
         if (!state.abortController.signal.aborted) {
@@ -1748,6 +1838,7 @@
         el.outputContent.scrollTop = el.outputContent.scrollHeight;
         if (entities.scout) entities.scout.mode = 'walkingToDesk';
       } finally {
+        endSpeaking('scout');
         state.activeQueue = [];
         el.ceoCommentInput.disabled = false;
         el.sendCommentBtn.disabled = false;
@@ -2412,6 +2503,7 @@
       }
 
       // 確保永遠由 Leader Scout 最後總結匯報
+      resetSpeakingStage();
       let queue = (inputIds && inputIds.length > 0) ? [...inputIds] : ['atlas', 'nova', 'scout'];
       queue = queue.filter(id => id !== 'scout');
       queue.push('scout');
@@ -2443,7 +2535,13 @@
           el.outputContent.textContent += `\n\n━━━ ${agent.emoji} ${agent.name}（${agent.role}）━━━\n`;
           el.outputContent.scrollTop = el.outputContent.scrollHeight;
 
-          const result = await streamAgent(agent, task, teamTranscript, state.abortController.signal);
+          startSpeaking(id, { duration: id === 'scout' ? 14000 : 11000 });
+          let result;
+          try {
+            result = await streamAgent(agent, task, teamTranscript, state.abortController.signal);
+          } finally {
+            endSpeaking(id);
+          }
           if (id === 'scout') {
             state.lastLeaderReport = result;
           } else {
@@ -2487,6 +2585,77 @@
     let scene, camera, renderer, controls, raycaster, mouse, clock;
     const entities = {};
     const clickableMeshes = [];
+    let cameraTransition = null;
+    let cinematicShot = null;
+    const simulationTimers = [];
+    const socialLookVector = new THREE.Vector3();
+    const socialSpeakerVector = new THREE.Vector3();
+    const socialTargetVector = new THREE.Vector3();
+    const socialCenterVector = new THREE.Vector3();
+    const socialCameraVector = new THREE.Vector3();
+    const socialOrbitVector = new THREE.Vector3();
+
+    const FORMATIONS = {
+      line: {
+        atlas: { x: -4.4, z: 1.1 },
+        nova: { x: -2.8, z: 1.1 },
+        gear: { x: -1.2, z: 1.1 },
+        forge: { x: 0.4, z: 1.1 },
+        milo: { x: 2.0, z: 1.1 },
+        cleo: { x: 3.6, z: 1.1 },
+        deck: { x: 5.2, z: 1.1 },
+        scout: { x: 6.8, z: 1.1 }
+      },
+      v: {
+        atlas: { x: -3.2, z: -1.5 },
+        nova: { x: -2.1, z: -0.4 },
+        gear: { x: -1.0, z: 0.7 },
+        forge: { x: 0.1, z: 1.8 },
+        scout: { x: 1.2, z: 2.9 },
+        milo: { x: 2.3, z: 1.8 },
+        cleo: { x: 3.4, z: 0.7 },
+        deck: { x: 4.5, z: -0.4 }
+      },
+      semi: {
+        atlas: { x: -3.10, z: 0.80 },
+        nova: { x: -2.67, z: -0.59 },
+        gear: { x: -1.48, z: -1.70 },
+        forge: { x: 0.24, z: -2.32 },
+        scout: { x: 2.16, z: -2.32 },
+        milo: { x: 3.88, z: -1.70 },
+        cleo: { x: 5.08, z: -0.59 },
+        deck: { x: 5.50, z: 0.80 }
+      },
+      rows: {
+        atlas: { x: -1.8, z: -0.8 },
+        nova: { x: -0.2, z: -0.8 },
+        gear: { x: 1.4, z: -0.8 },
+        forge: { x: 3.0, z: -0.8 },
+        milo: { x: -1.2, z: 1.5 },
+        cleo: { x: 0.4, z: 1.5 },
+        scout: { x: 2.0, z: 1.5 },
+        deck: { x: 3.6, z: 1.5 }
+      }
+    };
+
+    const MEETING_VIEWS = {
+      overview: {
+        position: new THREE.Vector3(1.2, 11.8, 19.2),
+        target: new THREE.Vector3(1.2, 0.5, 0.2)
+      },
+      eye: {
+        position: new THREE.Vector3(1.2, 3.35, 12.8),
+        target: new THREE.Vector3(1.2, 1.25, 0.3)
+      },
+      top: {
+        position: new THREE.Vector3(1.2, 15.2, 12.2),
+        target: new THREE.Vector3(1.2, 0.35, 0.2)
+      },
+      side: {
+        position: new THREE.Vector3(12.4, 6.0, 12.8),
+        target: new THREE.Vector3(1.2, 1.05, 0.4)
+      }
+    };
 
     function createLabelSprite(title, subtitle, colorCss) {
       const canvas = document.createElement('canvas');
@@ -2513,6 +2682,40 @@
       const mat = new THREE.SpriteMaterial({ map: texture, transparent: true });
       const sprite = new THREE.Sprite(mat);
       sprite.scale.set(2.1, 0.78, 1);
+      return sprite;
+    }
+
+    function createNameBadge(text, colorCss) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+      ctx.strokeStyle = colorCss || '#34d399';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(12, 18, 488, 92, 42);
+      else ctx.rect(12, 18, 488, 92);
+      ctx.fill();
+      ctx.stroke();
+      ctx.font = 'bold 44px "PingFang HK", "Noto Sans TC", system-ui, sans-serif';
+      ctx.fillStyle = '#f8fafc';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const label = String(text || '').slice(0, 18);
+      ctx.fillText(label, 256, 66);
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.encoding = THREE.sRGBEncoding;
+      const material = new THREE.SpriteMaterial({
+        map: texture,
+        transparent: true,
+        depthTest: false,
+        depthWrite: false
+      });
+      const sprite = new THREE.Sprite(material);
+      sprite.scale.set(1.55, 0.39, 1);
+      sprite.renderOrder = 120;
       return sprite;
     }
 
@@ -2564,9 +2767,6 @@
       const screenLight = new THREE.PointLight(0x10b981, 0.5, 3.2);
       screenLight.position.set(0, 1.38, 0.25);
       group.add(screenLight);
-      const label = createLabelSprite(`${agent.emoji} ${agent.name}`, agent.role, agent.colorCss);
-      label.position.set(0, 2.35, -0.15);
-      group.add(label);
       const seat = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.1, 0.66), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
       seat.position.set(0, 0.48, 0.95);
       seat.castShadow = true;
@@ -2594,11 +2794,14 @@
     }
 
     function addEyeSet(parent, y, z, spread, size, whiteMat, darkMat, glintMat) {
+      const pupils = [];
       [-1, 1].forEach(side => {
         addSphere(parent, whiteMat, [side * spread, y, z], [0.11 * size, 0.14 * size, 0.075 * size], 16);
-        addSphere(parent, darkMat, [side * spread, y - 0.005, z - 0.064], [0.058 * size, 0.078 * size, 0.036 * size], 14);
+        const pupil = addSphere(parent, darkMat, [side * spread, y - 0.005, z - 0.064], [0.058 * size, 0.078 * size, 0.036 * size], 14);
+        pupils.push(pupil);
         addSphere(parent, glintMat, [side * spread - 0.018, y + 0.032, z - 0.099], [0.018 * size, 0.018 * size, 0.012 * size], 10);
       });
+      return pupils;
     }
 
     function addBow(parent, material, y, z) {
@@ -2626,6 +2829,7 @@
       const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.35, metalness: 0.25 });
       const orangeMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.58 });
       const pinkMat = new THREE.MeshStandardMaterial({ color: 0xfda4af, roughness: 0.62 });
+      const eyePupils = [];
 
       const legMat = agent.animal === 'penguin' ? orangeMat : darkMat;
       const leftLeg = addSphere(root, legMat, [-0.2, 0.21, -0.02], [0.17, 0.24, 0.21], 16);
@@ -2641,11 +2845,11 @@
       const armMat = furMat;
       const leftArmPivot = new THREE.Group();
       leftArmPivot.position.set(-0.47, 0.56, 0);
-      addSphere(leftArmPivot, armMat, [0, -0.2, -0.01], [0.16, 0.27, 0.16], 16);
+      const leftArmMesh = addSphere(leftArmPivot, armMat, [0, -0.2, -0.01], [0.16, 0.27, 0.16], 16);
       torsoGroup.add(leftArmPivot);
       const rightArmPivot = new THREE.Group();
       rightArmPivot.position.set(0.47, 0.56, 0);
-      addSphere(rightArmPivot, armMat, [0, -0.2, -0.01], [0.16, 0.27, 0.16], 16);
+      const rightArmMesh = addSphere(rightArmPivot, armMat, [0, -0.2, -0.01], [0.16, 0.27, 0.16], 16);
       torsoGroup.add(rightArmPivot);
 
       if (agent.animal === 'fox') {
@@ -2655,7 +2859,7 @@
           addPart(torsoGroup, new THREE.ConeGeometry(0.17, 0.35, 5), furMat, [side * 0.34, 1.51, 0], [1, 1, 0.8], [0, 0, -side * 0.17]);
           addPart(torsoGroup, new THREE.ConeGeometry(0.09, 0.21, 5), snoutMat, [side * 0.34, 1.48, -0.09], [1, 1, 0.72], [0, 0, -side * 0.17]);
         });
-        addEyeSet(torsoGroup, 1.14, -0.435, 0.19, 1.0, whiteMat, darkMat, glintMat);
+        eyePupils.push(...addEyeSet(torsoGroup, 1.14, -0.435, 0.19, 1.0, whiteMat, darkMat, glintMat));
         addSphere(torsoGroup, darkMat, [0, 1.0, -0.59], [0.085, 0.065, 0.055], 14);
         addSphere(torsoGroup, furMat, [0.57, 0.44, 0.2], [0.18, 0.42, 0.18], 16).rotation.z = -0.58;
         addSphere(torsoGroup, snoutMat, [0.75, 0.69, 0.16], [0.135, 0.2, 0.135], 16);
@@ -2668,7 +2872,7 @@
           addSphere(torsoGroup, snoutMat, [side * 0.18, 1.09, -0.43], [0.23, 0.25, 0.08], 18);
           addPart(torsoGroup, new THREE.TorusGeometry(0.17, 0.018, 8, 24), goldMat, [side * 0.18, 1.09, -0.535]);
         });
-        addEyeSet(torsoGroup, 1.09, -0.51, 0.18, 0.85, whiteMat, darkMat, glintMat);
+        eyePupils.push(...addEyeSet(torsoGroup, 1.09, -0.51, 0.18, 0.85, whiteMat, darkMat, glintMat));
         addPart(torsoGroup, new THREE.ConeGeometry(0.1, 0.24, 8), orangeMat, [0, 0.94, -0.57], [1, 1, 1], [-Math.PI / 2, 0, 0]);
         addSphere(torsoGroup, deepPurple, [-0.46, 0.45, 0.04], [0.17, 0.36, 0.25], 16).rotation.z = -0.25;
         addSphere(torsoGroup, deepPurple, [0.46, 0.45, 0.04], [0.17, 0.36, 0.25], 16).rotation.z = 0.25;
@@ -2682,7 +2886,7 @@
             addPart(torsoGroup, new THREE.CylinderGeometry(0.008, 0.008, 0.32, 6), whiteMat, [side * 0.5, wy, -0.39], [1, 1, 1], [0, 0, Math.PI / 2 + side * (idx - 1) * 0.08]);
           });
         });
-        addEyeSet(torsoGroup, 1.14, -0.44, 0.19, 1.02, whiteMat, darkMat, glintMat);
+        eyePupils.push(...addEyeSet(torsoGroup, 1.14, -0.44, 0.19, 1.02, whiteMat, darkMat, glintMat));
         addSphere(torsoGroup, pinkMat, [0, 1.0, -0.565], [0.06, 0.05, 0.04], 14);
         addSphere(torsoGroup, furMat, [0.49, 0.31, 0.24], [0.14, 0.21, 0.14], 16).rotation.z = -0.55;
         addSphere(torsoGroup, furMat, [0.62, 0.48, 0.2], [0.14, 0.2, 0.14], 16).rotation.z = 0.25;
@@ -2695,7 +2899,7 @@
           addSphere(torsoGroup, snoutMat, [side * 0.43, 1.36, -0.085], [0.09, 0.09, 0.05], 14);
           addSphere(torsoGroup, snoutMat, [side * 0.13, 0.94, -0.44], [0.22, 0.18, 0.15], 16);
         });
-        addEyeSet(torsoGroup, 1.14, -0.435, 0.2, 0.9, whiteMat, darkMat, glintMat);
+        eyePupils.push(...addEyeSet(torsoGroup, 1.14, -0.435, 0.2, 0.9, whiteMat, darkMat, glintMat));
         addSphere(torsoGroup, darkMat, [0, 1.01, -0.605], [0.09, 0.065, 0.05], 14);
         addPart(torsoGroup, new THREE.BoxGeometry(0.09, 0.13, 0.04), whiteMat, [-0.048, 0.84, -0.575]);
         addPart(torsoGroup, new THREE.BoxGeometry(0.09, 0.13, 0.04), whiteMat, [0.048, 0.84, -0.575]);
@@ -2708,14 +2912,15 @@
           addSphere(torsoGroup, snoutMat, [side * 0.45, 1.43, -0.1], [0.1, 0.1, 0.06], 14);
         });
         addSphere(torsoGroup, snoutMat, [0, 0.95, -0.47], [0.28, 0.23, 0.16], 18);
-        addEyeSet(torsoGroup, 1.16, -0.49, 0.21, 0.95, whiteMat, darkMat, glintMat);
+        eyePupils.push(...addEyeSet(torsoGroup, 1.16, -0.49, 0.21, 0.95, whiteMat, darkMat, glintMat));
         addSphere(torsoGroup, darkMat, [0, 1.03, -0.64], [0.11, 0.08, 0.06], 14);
         addBow(torsoGroup, accentMat, 0.62, -0.345);
       } else if (agent.animal === 'penguin') {
         addSphere(torsoGroup, furMat, [0, 1.06, 0], [0.52, 0.48, 0.46], 24);
         [-1, 1].forEach(side => {
           addSphere(torsoGroup, whiteMat, [side * 0.15, 1.1, -0.39], [0.2, 0.25, 0.08], 18);
-          addSphere(torsoGroup, darkMat, [side * 0.15, 1.12, -0.485], [0.055, 0.075, 0.035], 14);
+          const penguinPupil = addSphere(torsoGroup, darkMat, [side * 0.15, 1.12, -0.485], [0.055, 0.075, 0.035], 14);
+          eyePupils.push(penguinPupil);
           addSphere(torsoGroup, glintMat, [side * 0.15 - 0.018, 1.15, -0.515], [0.018, 0.018, 0.012], 10);
         });
         addSphere(torsoGroup, whiteMat, [0, 1.0, -0.4], [0.24, 0.16, 0.08], 18);
@@ -2729,7 +2934,7 @@
           addSphere(torsoGroup, snoutMat, [side * 0.14, 0.95, -0.43], [0.19, 0.17, 0.14], 16);
           addSphere(torsoGroup, snoutMat, [side * 0.2, 1.28, -0.44], [0.065, 0.04, 0.03], 12);
         });
-        addEyeSet(torsoGroup, 1.14, -0.44, 0.19, 0.94, whiteMat, darkMat, glintMat);
+        eyePupils.push(...addEyeSet(torsoGroup, 1.14, -0.44, 0.19, 0.94, whiteMat, darkMat, glintMat));
         addSphere(torsoGroup, darkMat, [0, 1.01, -0.595], [0.08, 0.06, 0.05], 14);
         addPart(torsoGroup, new THREE.TorusGeometry(0.22, 0.075, 10, 24, Math.PI * 1.55), snoutMat, [0.55, 0.58, 0.2], [1, 1, 1], [0, 0.25, -0.45]);
         addBow(torsoGroup, accentMat, 0.62, -0.345);
@@ -2741,7 +2946,7 @@
         });
         addPart(torsoGroup, new THREE.CylinderGeometry(0.17, 0.18, 0.42, 16), furMat, [0, 0.8, 0]);
         addSphere(torsoGroup, furMat, [0, 1.08, 0], [0.47, 0.43, 0.4], 24);
-        addEyeSet(torsoGroup, 1.13, -0.36, 0.16, 0.85, whiteMat, darkMat, glintMat);
+        eyePupils.push(...addEyeSet(torsoGroup, 1.13, -0.36, 0.16, 0.85, whiteMat, darkMat, glintMat));
         addPart(torsoGroup, new THREE.ConeGeometry(0.085, 0.2, 8), orangeMat, [0, 1.04, -0.47], [1, 1, 1], [-Math.PI / 2, 0, 0]);
         [-1, 0, 1].forEach((offset, idx) => {
           addPart(torsoGroup, new THREE.CylinderGeometry(0.015, 0.015, 0.2, 6), furMat, [offset * 0.1, 1.57, 0]);
@@ -2750,13 +2955,371 @@
         addBow(torsoGroup, accentMat, 0.63, -0.345);
       }
 
+      const mouthPositions = {
+        fox: [0, 0.88, -0.64],
+        owl: [0, 0.85, -0.64],
+        cat: [0, 0.88, -0.62],
+        beaver: [0, 0.80, -0.63],
+        bear: [0, 0.84, -0.66],
+        penguin: [0, 0.90, -0.56],
+        shiba: [0, 0.88, -0.63],
+        peacock: [0, 0.97, -0.52]
+      };
+      const mouthMesh = addSphere(torsoGroup, darkMat, mouthPositions[agent.animal] || [0, 0.87, -0.62], [0.11, 0.035, 0.04], 14);
+      mouthMesh.visible = false;
+      mouthMesh.userData.baseScale = mouthMesh.scale.clone();
+
+      const nameBadge = createNameBadge(`${agent.emoji} ${agent.name}`, agent.colorCss);
+      const badgeWorldY = agent.animal === 'peacock' ? 2.58 : 2.26;
+      nameBadge.position.set(0, badgeWorldY - 0.5, 0);
+      nameBadge.userData.worldBaseY = badgeWorldY;
+      torsoGroup.add(nameBadge);
+
+      eyePupils.forEach(pupil => {
+        pupil.userData.gazeBase = pupil.position.clone();
+      });
+
       root.traverse(obj => {
         if (!obj.isMesh) return;
         obj.userData.agentId = agent.id;
         clickableMeshes.push(obj);
       });
       scene.add(root);
-      return { root, torsoGroup, leftLeg, rightLeg, leftArmPivot, rightArmPivot };
+      return {
+        root,
+        torsoGroup,
+        leftLeg,
+        rightLeg,
+        leftArmPivot,
+        rightArmPivot,
+        armMeshes: [leftArmMesh, rightArmMesh],
+        mouthMesh,
+        nameBadge,
+        eyePupils
+      };
+    }
+
+    function normalizeAngle(angle) {
+      return Math.atan2(Math.sin(angle), Math.cos(angle));
+    }
+
+    function lerpAngle(current, target, alpha) {
+      return current + normalizeAngle(target - current) * alpha;
+    }
+
+    function computeFacingYaw(fromX, fromZ, toX, toZ) {
+      return Math.atan2(-(toX - fromX), -(toZ - fromZ));
+    }
+
+    function updateFormationButtons() {
+      document.querySelectorAll('.formation-btn').forEach(button => {
+        button.classList.toggle('is-active', button.dataset.formation === state.formation);
+      });
+    }
+
+    function updateViewButtons() {
+      document.querySelectorAll('.view-btn').forEach(button => {
+        button.classList.toggle('is-active', button.dataset.view === state.meetingView);
+      });
+    }
+
+    function getSceneCenter(target) {
+      let count = 0;
+      target.set(0, 1.2, 0);
+      AGENT_ORDER.forEach(id => {
+        const root = entities[id]?.robot?.root;
+        if (!root) return;
+        target.x += root.position.x;
+        target.z += root.position.z;
+        count += 1;
+      });
+      if (count > 0) {
+        target.x /= count;
+        target.z /= count;
+      }
+      target.y = 1.2;
+      return target;
+    }
+
+    function setMeetingView(viewName) {
+      const preset = MEETING_VIEWS[viewName];
+      if (!preset || !camera) return;
+      state.meetingView = viewName;
+      cinematicShot = null;
+      if (controls) controls.enabled = true;
+      cameraTransition = {
+        fromPos: camera.position.clone(),
+        fromTarget: controls ? controls.target.clone() : new THREE.Vector3(1.2, 0.5, 0.2),
+        toPos: preset.position.clone(),
+        toTarget: preset.target.clone(),
+        start: performance.now(),
+        duration: 1050
+      };
+      updateViewButtons();
+    }
+
+    function applyFormation(name, { adjustCamera = true } = {}) {
+      const formation = FORMATIONS[name];
+      if (!formation) return;
+      state.formation = name;
+      const lookAt = name === 'semi' ? { x: 1.2, z: 2.2 } : { x: 1.2, z: 14 };
+      Object.entries(formation).forEach(([id, point]) => {
+        const ent = entities[id];
+        if (!ent) return;
+        ent.formationTarget = {
+          x: point.x,
+          z: point.z,
+          rotY: computeFacingYaw(point.x, point.z, lookAt.x, lookAt.z)
+        };
+        ent.mode = 'forming';
+      });
+      updateFormationButtons();
+      if (adjustCamera) {
+        const formationViews = { line: 'eye', v: 'top', semi: 'eye', rows: 'top' };
+        setMeetingView(formationViews[name] || 'eye');
+      }
+    }
+
+    function startCinematicShot(speakerId, duration = 11000) {
+      const ent = entities[speakerId];
+      if (!ent || !camera) return;
+      const root = ent.robot.root;
+      const center = getSceneCenter(new THREE.Vector3());
+      const speakerFocus = new THREE.Vector3(root.position.x, 1.35, root.position.z);
+      let forward = new THREE.Vector3();
+      if (speakerId === 'scout') {
+        forward.set(center.x - root.position.x, 0, center.z - root.position.z);
+      } else {
+        const leaderRoot = entities.scout?.robot?.root;
+        if (leaderRoot) {
+          forward.set(leaderRoot.position.x - root.position.x, 0, leaderRoot.position.z - root.position.z);
+        }
+      }
+      if (forward.lengthSq() < 0.001) {
+        forward.set(-Math.sin(root.rotation.y), 0, -Math.cos(root.rotation.y));
+      }
+      if (forward.lengthSq() < 0.001) forward.set(0, 0, 1);
+      forward.normalize();
+      cinematicShot = {
+        speakerId,
+        start: performance.now(),
+        duration: Math.max(2500, duration),
+        startPos: camera.position.clone(),
+        startTarget: controls ? controls.target.clone() : new THREE.Vector3(1.2, 0.5, 0.2),
+        speakerFocus,
+        forward,
+        center: center.clone()
+      };
+      cameraTransition = null;
+      if (controls) controls.enabled = false;
+    }
+
+    function updateCinematicShot(now, dt = 0.016) {
+      if (!cinematicShot || !camera) return;
+
+      // 講者可能正在行去匯報位置，鏡頭焦點與環繞方向要即時跟住佢。
+      const liveRoot = entities[cinematicShot.speakerId]?.robot?.root;
+      if (liveRoot) {
+        const follow = 1 - Math.exp(-Math.max(dt, 0.001) * 7);
+        socialLookVector.set(liveRoot.position.x, 1.35, liveRoot.position.z);
+        cinematicShot.speakerFocus.lerp(socialLookVector, follow);
+        getSceneCenter(socialCenterVector);
+        cinematicShot.center.lerp(socialCenterVector, follow);
+        let forwardX = 0;
+        let forwardZ = 0;
+        if (cinematicShot.speakerId === 'scout') {
+          forwardX = socialCenterVector.x - liveRoot.position.x;
+          forwardZ = socialCenterVector.z - liveRoot.position.z;
+        } else {
+          const leaderRoot = entities.scout?.robot?.root;
+          if (leaderRoot) {
+            forwardX = leaderRoot.position.x - liveRoot.position.x;
+            forwardZ = leaderRoot.position.z - liveRoot.position.z;
+          }
+        }
+        const forwardLength = Math.hypot(forwardX, forwardZ);
+        if (forwardLength > 0.05) {
+          socialCameraVector.set(forwardX / forwardLength, 0, forwardZ / forwardLength);
+          const blendedForward = cinematicShot.forward.lerp(socialCameraVector, follow);
+          if (blendedForward.lengthSq() > 0.0001) blendedForward.normalize();
+        }
+      }
+
+      const linear = Math.min(1, (now - cinematicShot.start) / cinematicShot.duration);
+      const smooth = value => {
+        const t = THREE.MathUtils.clamp(value, 0, 1);
+        return t * t * (3 - 2 * t);
+      };
+      const orbitT = smooth((linear - 0.16) / 0.84);
+      const angle = Math.PI * orbitT;
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      const orbitDirX = cinematicShot.forward.x * cos + cinematicShot.forward.z * sin;
+      const orbitDirZ = -cinematicShot.forward.x * sin + cinematicShot.forward.z * cos;
+      const dist = THREE.MathUtils.lerp(3.2, 9.8, orbitT);
+      const height = THREE.MathUtils.lerp(1.65, 6.8, orbitT);
+      socialOrbitVector.set(
+        cinematicShot.speakerFocus.x + orbitDirX * dist,
+        height,
+        cinematicShot.speakerFocus.z + orbitDirZ * dist
+      );
+      const approach = smooth(linear / 0.12);
+      camera.position.lerpVectors(cinematicShot.startPos, socialOrbitVector, approach);
+      socialSpeakerVector.lerpVectors(cinematicShot.speakerFocus, cinematicShot.center, orbitT);
+      socialSpeakerVector.y = THREE.MathUtils.lerp(1.35, 1.1, orbitT);
+      socialTargetVector.lerpVectors(cinematicShot.startTarget, socialSpeakerVector, approach);
+      if (controls) controls.target.copy(socialTargetVector);
+      else camera.lookAt(socialTargetVector);
+      if (linear >= 1) {
+        cinematicShot = null;
+        if (controls) controls.enabled = true;
+      }
+    }
+
+    function startSpeaking(agentId, { duration = 11000 } = {}) {
+      if (!entities[agentId]) return;
+      state.activeSpeakerId = agentId;
+      startCinematicShot(agentId, duration);
+    }
+
+    function endSpeaking(agentId) {
+      if (state.activeSpeakerId === agentId) {
+        state.activeSpeakerId = null;
+      }
+      const mouth = entities[agentId]?.robot?.mouthMesh;
+      if (mouth) mouth.visible = false;
+    }
+
+    function clearSpeakingSimulation() {
+      while (simulationTimers.length) clearTimeout(simulationTimers.pop());
+    }
+
+    function resetSpeakingStage({ returnToView = false } = {}) {
+      clearSpeakingSimulation();
+      state.activeSpeakerId = null;
+      cinematicShot = null;
+      if (controls) controls.enabled = true;
+      AGENT_ORDER.forEach(id => {
+        const mouth = entities[id]?.robot?.mouthMesh;
+        if (mouth) mouth.visible = false;
+      });
+      if (returnToView) {
+        setMeetingView(state.meetingView || 'eye');
+      }
+    }
+
+    function simulateThreeSpeakers() {
+      if (state.isRunning) {
+        showToast('討論進行中，請先等完成或按停止');
+        return;
+      }
+      clearSpeakingSimulation();
+      state.activeSpeakerId = null;
+      applyFormation('semi', { adjustCamera: true });
+      setMeetingView('eye');
+      const speakers = ['atlas', 'nova', 'scout'];
+      const slot = 3200;
+      speakers.forEach((id, index) => {
+        simulationTimers.push(setTimeout(() => {
+          startSpeaking(id, { duration: 3000 });
+          showToast(`${AGENTS[id].emoji} ${AGENTS[id].name} 發言中`);
+        }, index * slot));
+        simulationTimers.push(setTimeout(() => endSpeaking(id), index * slot + 2980));
+      });
+      simulationTimers.push(setTimeout(() => {
+        state.activeSpeakerId = null;
+        showToast('模擬 3 人發言完成');
+      }, speakers.length * slot + 100));
+    }
+
+    function updateSocialDynamics(id, ent, elapsed, dt, idx) {
+      const robot = ent.robot;
+      const root = robot.root;
+      const isSpeaker = state.activeSpeakerId === id;
+      const speakerEnt = state.activeSpeakerId ? entities[state.activeSpeakerId] : null;
+      let gazeSide = 0;
+
+      if (isSpeaker) {
+        let desiredYaw;
+        if (id === 'scout') {
+          getSceneCenter(socialTargetVector);
+          desiredYaw = computeFacingYaw(root.position.x, root.position.z, socialTargetVector.x, socialTargetVector.z);
+          const scan = Math.sin(elapsed * 1.75) * 0.55;
+          desiredYaw += scan;
+          gazeSide = Math.sin(elapsed * 2.15);
+        } else {
+          let targetId = 'scout';
+          const sweep = Math.sin(elapsed * 1.05 + idx * 0.6);
+          if (sweep > 0.72) {
+            const teammates = AGENT_ORDER.filter(memberId => memberId !== id && memberId !== 'scout');
+            targetId = teammates[Math.floor(elapsed / 2.6) % teammates.length];
+          }
+          const targetRoot = entities[targetId]?.robot?.root;
+          if (targetRoot) {
+            desiredYaw = computeFacingYaw(root.position.x, root.position.z, targetRoot.position.x, targetRoot.position.z);
+          } else {
+            desiredYaw = root.rotation.y;
+          }
+          desiredYaw += Math.sin(elapsed * 2.35 + idx) * 0.16;
+          gazeSide = Math.sin(elapsed * 2.35 + idx);
+        }
+        root.rotation.y = lerpAngle(root.rotation.y, desiredYaw, dt * 4.8);
+        root.rotation.x = THREE.MathUtils.lerp(root.rotation.x, 0, dt * 5);
+        robot.torsoGroup.rotation.y = THREE.MathUtils.lerp(
+          robot.torsoGroup.rotation.y,
+          Math.sin(elapsed * 1.9 + idx) * 0.12,
+          dt * 4
+        );
+        if (robot.mouthMesh) {
+          robot.mouthMesh.visible = true;
+          const base = robot.mouthMesh.userData.baseScale;
+          const opening = 0.45 + Math.abs(Math.sin(elapsed * 14)) * 1.45;
+          robot.mouthMesh.scale.set(base.x, base.y * opening, base.z);
+        }
+        const talkWave = Math.sin(elapsed * 10.5 + idx);
+        robot.leftArmPivot.rotation.x = THREE.MathUtils.lerp(robot.leftArmPivot.rotation.x, -0.68 + talkWave * 0.48, dt * 8);
+        robot.rightArmPivot.rotation.x = THREE.MathUtils.lerp(robot.rightArmPivot.rotation.x, -0.68 - talkWave * 0.48, dt * 8);
+        robot.leftArmPivot.rotation.z = THREE.MathUtils.lerp(robot.leftArmPivot.rotation.z, 0.18 + talkWave * 0.08, dt * 7);
+        robot.rightArmPivot.rotation.z = THREE.MathUtils.lerp(robot.rightArmPivot.rotation.z, -0.18 + talkWave * 0.08, dt * 7);
+        if (robot.armMeshes) {
+          robot.armMeshes[0].rotation.x = THREE.MathUtils.lerp(robot.armMeshes[0].rotation.x, Math.sin(elapsed * 14) * 0.12, dt * 8);
+          robot.armMeshes[1].rotation.x = THREE.MathUtils.lerp(robot.armMeshes[1].rotation.x, -Math.sin(elapsed * 14) * 0.12, dt * 8);
+        }
+      } else if (speakerEnt) {
+        const speakerRoot = speakerEnt.robot.root;
+        const desiredYaw = computeFacingYaw(root.position.x, root.position.z, speakerRoot.position.x, speakerRoot.position.z);
+        root.rotation.y = lerpAngle(root.rotation.y, desiredYaw, dt * 3.7);
+        root.rotation.x = THREE.MathUtils.lerp(root.rotation.x, Math.sin(elapsed * 4.4 + idx) * 0.045, dt * 5);
+        robot.torsoGroup.rotation.y = THREE.MathUtils.lerp(robot.torsoGroup.rotation.y, 0, dt * 5);
+        if (robot.mouthMesh) robot.mouthMesh.visible = false;
+        const diff = normalizeAngle(desiredYaw - root.rotation.y);
+        gazeSide = THREE.MathUtils.clamp(diff / 0.7, -1, 1);
+        robot.leftArmPivot.rotation.z = THREE.MathUtils.lerp(robot.leftArmPivot.rotation.z, 0, dt * 5);
+        robot.rightArmPivot.rotation.z = THREE.MathUtils.lerp(robot.rightArmPivot.rotation.z, 0, dt * 5);
+        if (robot.armMeshes) {
+          robot.armMeshes[0].rotation.x = THREE.MathUtils.lerp(robot.armMeshes[0].rotation.x, 0, dt * 6);
+          robot.armMeshes[1].rotation.x = THREE.MathUtils.lerp(robot.armMeshes[1].rotation.x, 0, dt * 6);
+        }
+      } else {
+        root.rotation.x = THREE.MathUtils.lerp(root.rotation.x, 0, dt * 5);
+        robot.torsoGroup.rotation.y = THREE.MathUtils.lerp(robot.torsoGroup.rotation.y, 0, dt * 5);
+        if (robot.mouthMesh) robot.mouthMesh.visible = false;
+        robot.leftArmPivot.rotation.z = THREE.MathUtils.lerp(robot.leftArmPivot.rotation.z, 0, dt * 5);
+        robot.rightArmPivot.rotation.z = THREE.MathUtils.lerp(robot.rightArmPivot.rotation.z, 0, dt * 5);
+        if (robot.armMeshes) {
+          robot.armMeshes[0].rotation.x = THREE.MathUtils.lerp(robot.armMeshes[0].rotation.x, 0, dt * 6);
+          robot.armMeshes[1].rotation.x = THREE.MathUtils.lerp(robot.armMeshes[1].rotation.x, 0, dt * 6);
+        }
+      }
+
+      if (robot.eyePupils) {
+        robot.eyePupils.forEach(pupil => {
+          const base = pupil.userData.gazeBase;
+          if (!base) return;
+          pupil.position.x = base.x + gazeSide * 0.026;
+          pupil.position.y = base.y + (isSpeaker ? Math.sin(elapsed * 7 + idx) * 0.004 : 0);
+        });
+      }
     }
 
     function initScene() {
@@ -2861,7 +3424,27 @@
         const { agent, desk, robot } = ent;
         const seatZ = agent.deskPos.z + 0.95;
 
-        if (ent.mode === 'idle') {
+        if (ent.mode === 'forming' && ent.formationTarget) {
+          const target = ent.formationTarget;
+          const alpha = 1 - Math.exp(-dt * 4.6);
+          robot.root.position.x = THREE.MathUtils.lerp(robot.root.position.x, target.x, alpha);
+          robot.root.position.z = THREE.MathUtils.lerp(robot.root.position.z, target.z, alpha);
+          const remaining = Math.hypot(target.x - robot.root.position.x, target.z - robot.root.position.z);
+          if (remaining > 0.035) {
+            const swing = Math.sin(elapsed * 10 + idx) * 0.42;
+            robot.leftLeg.rotation.x = THREE.MathUtils.lerp(robot.leftLeg.rotation.x, swing, dt * 10);
+            robot.rightLeg.rotation.x = THREE.MathUtils.lerp(robot.rightLeg.rotation.x, -swing, dt * 10);
+          } else {
+            robot.leftLeg.rotation.x = THREE.MathUtils.lerp(robot.leftLeg.rotation.x, 0, dt * 8);
+            robot.rightLeg.rotation.x = THREE.MathUtils.lerp(robot.rightLeg.rotation.x, 0, dt * 8);
+          }
+          robot.root.rotation.y = lerpAngle(robot.root.rotation.y, target.rotY, 1 - Math.exp(-dt * 5.2));
+          robot.torsoGroup.position.y = 0.5 + Math.sin(elapsed * 2.4 + idx) * 0.025;
+          robot.leftArmPivot.rotation.x = THREE.MathUtils.lerp(robot.leftArmPivot.rotation.x, 0, dt * 7);
+          robot.rightArmPivot.rotation.x = THREE.MathUtils.lerp(robot.rightArmPivot.rotation.x, 0, dt * 7);
+          desk.screenMat.emissiveIntensity = THREE.MathUtils.lerp(desk.screenMat.emissiveIntensity, 0.55, dt * 4);
+          desk.screenLight.intensity = THREE.MathUtils.lerp(desk.screenLight.intensity, 0.5, dt * 4);
+        } else if (ent.mode === 'idle') {
           robot.root.rotation.y = THREE.MathUtils.lerp(robot.root.rotation.y, Math.PI, dt * 6);
           robot.torsoGroup.position.y = 0.5 + Math.sin(elapsed * 2.2 + idx) * 0.025;
           robot.leftLeg.rotation.x = THREE.MathUtils.lerp(robot.leftLeg.rotation.x, 0, dt * 6);
@@ -2950,11 +3533,35 @@
           desk.screenMat.emissiveIntensity = THREE.MathUtils.lerp(desk.screenMat.emissiveIntensity, 0.55, dt * 4);
           desk.screenLight.intensity = THREE.MathUtils.lerp(desk.screenLight.intensity, 0.5, dt * 4);
         }
+
+        updateSocialDynamics(id, ent, elapsed, dt, idx);
       });
 
-      if (controls) controls.update();
+      const now = performance.now();
+      if (cinematicShot) {
+        updateCinematicShot(now, dt);
+      } else if (cameraTransition && camera) {
+        const linear = Math.min(1, (now - cameraTransition.start) / cameraTransition.duration);
+        const smooth = linear * linear * (3 - 2 * linear);
+        camera.position.lerpVectors(cameraTransition.fromPos, cameraTransition.toPos, smooth);
+        if (controls) controls.target.lerpVectors(cameraTransition.fromTarget, cameraTransition.toTarget, smooth);
+        if (linear >= 1) cameraTransition = null;
+      }
+
+      // 環繞運鏡期間由電影鏡頭接管，避免 OrbitControls 的最近距離限制把近鏡推遠。
+      if (controls && !cinematicShot) controls.update();
       renderer.render(scene, camera);
     }
+
+    document.querySelectorAll('.formation-btn').forEach(button => {
+      button.addEventListener('click', () => applyFormation(button.dataset.formation));
+    });
+    document.querySelectorAll('.view-btn').forEach(button => {
+      button.addEventListener('click', () => setMeetingView(button.dataset.view));
+    });
+    el.simulateSpeakingBtn.addEventListener('click', simulateThreeSpeakers);
+    updateFormationButtons();
+    updateViewButtons();
 
     function bootAll() {
       loadSavedSettings();
