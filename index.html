@@ -173,7 +173,7 @@
       </button>
       <span id="version-badge"
         class="glass-panel inline-flex items-center rounded-full px-2.5 py-1.5 text-[11px] sm:text-xs font-bold font-mono text-cyan-200 border border-cyan-400/30">
-        v3.7
+        v3.8
       </span>
       <button id="reload-version-btn" type="button"
         title="強制重新載入最新版本，並保留 API Key 與討論議題"
@@ -536,7 +536,7 @@
           <p id="dashboard-subtitle" class="mt-0.5 text-[11px] sm:text-xs text-slate-400">暫時完成的項目會保存在此瀏覽器，可隨時取回繼續。</p>
         </div>
         <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
-          <span id="dashboard-version" class="rounded-full bg-cyan-500/15 border border-cyan-400/30 px-2.5 py-1.5 text-[11px] font-mono font-bold text-cyan-200">v3.7</span>
+          <span id="dashboard-version" class="rounded-full bg-cyan-500/15 border border-cyan-400/30 px-2.5 py-1.5 text-[11px] font-mono font-bold text-cyan-200">v3.8</span>
           <button id="new-project-btn" type="button"
             class="min-h-10 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] px-3 py-2 text-xs font-bold text-slate-950 cursor-pointer whitespace-nowrap transition">
             ＋ 開新項目
@@ -660,17 +660,17 @@
   </div>
 
   <script>
-    const APP_VERSION = 'v3.7';
+    const APP_VERSION = 'v3.8';
     const PROJECT_DASHBOARD = {
-      elapsed: '2 小時 31 分',
-      totalTokens: 335939129,
-      inputTokens: 335235705,
-      outputTokens: 703424,
-      reasoningTokens: 314567,
-      estimatedCostUsd: 1.66096599,
-      estimatedCostHkd: 12.955534722,
+      elapsed: '2 小時 37 分',
+      totalTokens: 364046749,
+      inputTokens: 363304023,
+      outputTokens: 742726,
+      reasoningTokens: 335239,
+      estimatedCostUsd: 1.77220929,
+      estimatedCostHkd: 13.823232462,
       model: 'DeepSeek-V4.1-Flash-1214',
-      completedAt: '2026-12-30 18:22 HKT'
+      completedAt: '2026-12-30 23:09 HKT'
     };
 
     // =========================================================
@@ -841,7 +841,10 @@
       formation: '',
       meetingView: '',
       activeSpeakerId: null,
-      meetingParticipants: []
+      meetingParticipants: [],
+      turnAbortController: null,
+      simulationActive: false,
+      simulationMode: ''
     };
 
     const el = {
@@ -1351,14 +1354,14 @@
         el.selectedAgentLabel.textContent = `已選 ${ids.length} 人：${names}`;
         el.runSelectedBtn.textContent = `開始討論（已選 ${ids.length} 人）`;
       }
-      if (typeof entities !== 'undefined') {
-        if (state.formation && !state.isRunning) {
+      if (typeof entities !== 'undefined' && !state.isRunning && !state.simulationActive) {
+        if (state.formation) {
           applyFormation(state.formation, { adjustCamera: false });
         } else {
-          if (!state.formation) setDeskAreaVisible(true);
+          setDeskAreaVisible(true);
           AGENT_ORDER.forEach(id => {
             const ent = entities[id];
-            if (!ent || state.isRunning) return;
+            if (!ent) return;
             ent.mode = ids.includes(id) ? 'walkingToDesk' : 'walkingToIdle';
           });
         }
@@ -1368,29 +1371,67 @@
     function toggleAgent(agentId) {
       if (!AGENTS[agentId]) return;
       const idx = state.selectedAgentIds.indexOf(agentId);
-      if (idx >= 0) {
-        state.selectedAgentIds.splice(idx, 1);
-      } else {
+      const adding = idx < 0;
+      if (adding) {
         state.selectedAgentIds.push(agentId);
-        // 若正在討論或暫停中，動態把新專才插入到 Leader Scout 匯報之前
-        if (state.isRunning && state.activeQueue.length > 0 && !state.activeQueue.includes(agentId)) {
-          const scoutIdx = state.activeQueue.indexOf('scout');
-          if (scoutIdx >= 0) {
-            state.activeQueue.splice(scoutIdx, 0, agentId);
-          } else {
-            state.activeQueue.push(agentId);
+      } else {
+        state.selectedAgentIds.splice(idx, 1);
+      }
+
+      if (state.isRunning || state.simulationActive) {
+        const ag = AGENTS[agentId];
+        if (adding) {
+          if (state.isRunning && !state.activeQueue.includes(agentId)) {
+            if (agentId === 'scout') {
+              state.activeQueue.push(agentId);
+            } else {
+              const scoutIdx = state.activeQueue.indexOf('scout');
+              if (scoutIdx >= 0) state.activeQueue.splice(scoutIdx, 0, agentId);
+              else state.activeQueue.push(agentId);
+            }
           }
           if (!state.meetingParticipants.includes(agentId)) {
             state.meetingParticipants.push(agentId);
           }
           if (entities[agentId]) {
-            entities[agentId].mode = state.formation ? 'forming' : 'walkingToDesk';
+            entities[agentId].mode = state.formation && entities[agentId].formationTarget ? 'forming' : 'walkingToDesk';
           }
-          const ag = AGENTS[agentId];
-          el.outputContent.textContent += `\n\n➕ [中途加人] 已將 ${ag.emoji} ${ag.name}（${ag.role}）加入本次討論，稍後會在 Leader 匯報前發言！\n`;
-          el.outputContent.scrollTop = el.outputContent.scrollHeight;
-          showToast(`已中途加入 ${ag.emoji} ${ag.name}！`);
+          if (state.isRunning) {
+            el.outputContent.textContent += `\n\n➕ [中途加人] 已將 ${ag.emoji} ${ag.name}（${ag.role}）加入本次會議，會回到自己站位繼續。\n`;
+            el.outputContent.scrollTop = el.outputContent.scrollHeight;
+          }
+          showToast(`已加入 ${ag.emoji} ${ag.name}`);
+        } else {
+          state.activeQueue = state.activeQueue.filter(id => id !== agentId);
+          state.meetingParticipants = state.meetingParticipants.filter(id => id !== agentId);
+          if (entities[agentId]) entities[agentId].mode = 'walkingToAway';
+          const wasSpeaking = state.activeSpeakerId === agentId;
+          if (wasSpeaking) {
+            endSpeaking(agentId);
+            if (state.turnAbortController) state.turnAbortController.abort();
+            if (state.simulationActive) {
+              cinematicShot = null;
+              if (controls) controls.enabled = true;
+              if (state.simulationMode === 'single') {
+                clearSpeakingSimulation();
+                state.simulationActive = false;
+                state.simulationMode = '';
+                finishMeetingStage();
+              } else {
+                setMeetingView(['eye', 'top', 'side'].includes(state.meetingView) ? state.meetingView : 'eye');
+              }
+            }
+          }
+          if (state.isRunning) {
+            el.outputContent.textContent += `\n\n➖ [中途踢出] 已將 ${ag.emoji} ${ag.name}（${ag.role}）移出本次會議，會即時行去外圍。\n`;
+            el.outputContent.scrollTop = el.outputContent.scrollHeight;
+          }
+          showToast(`已踢出 ${ag.emoji} ${ag.name}，即時離場`);
         }
+      }
+      state.selectedAgentIds = AGENT_ORDER.filter(id => state.selectedAgentIds.includes(id));
+      if (state.isRunning || state.simulationActive) {
+        state.meetingParticipants = AGENT_ORDER.filter(id => state.meetingParticipants.includes(id));
       }
       updateSelectionUI();
     }
@@ -1820,6 +1861,10 @@
       state.isPaused = false;
       state.activeQueue = ['scout'];
       state.abortController = new AbortController();
+      const turnController = new AbortController();
+      state.turnAbortController = turnController;
+      const onGlobalAbort = () => turnController.abort();
+      state.abortController.signal.addEventListener('abort', onGlobalAbort, { once: true });
       el.pauseBtn.textContent = '暫停';
 
       if (!state.formation) applyFormation('semi', { adjustCamera: false });
@@ -1832,26 +1877,33 @@
 
       try {
         startSpeaking('scout');
-        const result = await streamAgent(AGENTS.scout, comment, '', state.abortController.signal, answerPrompt);
+        const result = await streamAgent(AGENTS.scout, comment, '', turnController.signal, answerPrompt);
         stopTimer();
         if (!state.abortController.signal.aborted) {
           state.lastLeaderReport = result;
           if (result) el.outputContent.textContent += '\n';
           setStreamingUI(false, 'Leader Scout 已回答 CEO 提問', 100);
           showToast('Scout 已回答 CEO 提問');
-          returnAgentToRest('scout', 'forming');
+          if (state.meetingParticipants.includes('scout')) returnAgentToRest('scout', 'forming');
         }
       } catch (err) {
         stopTimer();
         if (err.name === 'AbortError') {
-          setStreamingUI(false, '已停止即時回答', 0);
+          if (!state.abortController.signal.aborted && !state.meetingParticipants.includes('scout')) {
+            setStreamingUI(false, 'Scout 已中途離場', 0);
+            el.outputContent.textContent += '\n⏹ Scout 已被中途踢出，已即時離場。\n';
+          } else {
+            setStreamingUI(false, '已停止即時回答', 0);
+          }
         } else {
           setStreamingUI(false, '即時回答失敗', 0);
           el.outputContent.textContent += `\n\n❌ [錯誤] ${err.message}\n`;
         }
         el.outputContent.scrollTop = el.outputContent.scrollHeight;
-        returnAgentToRest('scout', 'forming');
+        if (state.meetingParticipants.includes('scout')) returnAgentToRest('scout', 'forming');
       } finally {
+        state.abortController.signal.removeEventListener('abort', onGlobalAbort);
+        if (state.turnAbortController === turnController) state.turnAbortController = null;
         endSpeaking('scout');
         finishMeetingStage();
         state.activeQueue = [];
@@ -2517,11 +2569,14 @@
         el.taskInput.value = task;
       }
 
-      // 確保永遠由 Leader Scout 最後總結匯報
       resetSpeakingStage();
-      let queue = (inputIds && inputIds.length > 0) ? [...inputIds] : ['atlas', 'nova', 'scout'];
-      queue = queue.filter(id => id !== 'scout');
-      queue.push('scout');
+      let queue = (inputIds && inputIds.length > 0) ? [...inputIds] : ['scout'];
+      queue = [...new Set(queue.filter(id => Boolean(AGENTS[id])))];
+      if (queue.includes('scout')) {
+        queue = queue.filter(id => id !== 'scout');
+        queue.push('scout');
+      }
+      if (queue.length === 0) queue = ['scout'];
       state.activeQueue = queue;
       // 開會一定用固定會議站位；未揀陣型時自動用半圓，講完嘅人會留原位。
       if (!state.formation) applyFormation('semi', { adjustCamera: true });
@@ -2531,19 +2586,22 @@
       state.abortController = new AbortController();
       state.lastLeaderReport = '';
       el.pauseBtn.textContent = '暫停';
-      el.outputContent.textContent = `✅ 已收到任務：使用 ${state.provider} 呼叫 ${state.activeQueue.length} 位專才（最後由 Leader Scout 匯報）\n議題：${task}\n`;
+      const hasLeaderScout = state.activeQueue.includes('scout');
+      el.outputContent.textContent = `✅ 已收到任務：使用 ${state.provider} 呼叫 ${state.activeQueue.length} 位專才${hasLeaderScout ? '（最後由 Leader Scout 匯報）' : ''}\n議題：${task}\n`;
 
       startTimer();
       setStreamingUI(true, `準備啟動（0 / ${state.activeQueue.length}）`, 5);
 
       let teamTranscript = '';
+      let completedTurns = 0;
       try {
-        for (let i = 0; i < state.activeQueue.length; i++) {
+        while (state.activeQueue.length > 0) {
           if (state.abortController.signal.aborted) break;
           await waitIfPaused();
           if (!state.isRunning) break;
 
-          const id = state.activeQueue[i];
+          const id = state.activeQueue.shift();
+          if (!state.meetingParticipants.includes(id)) continue;
           const agent = AGENTS[id];
           // Scout 匯報時站出正中間，其餘與會者留喺自己嘅會議站位。
           if (entities[id]) {
@@ -2551,18 +2609,39 @@
             else entities[id].mode = 'forming';
           }
 
-          const pct = Math.round(((i + 0.2) / state.activeQueue.length) * 100);
-          setStreamingUI(true, `${agent.emoji} ${agent.name}（${agent.role}）${id === 'scout' ? '站出正中間匯報中' : '討論中'} (${i + 1}/${state.activeQueue.length})`, pct);
+          const totalNow = completedTurns + 1 + state.activeQueue.length;
+          const turnNumber = completedTurns + 1;
+          const pct = Math.round(((completedTurns + 0.2) / totalNow) * 100);
+          setStreamingUI(true, `${agent.emoji} ${agent.name}（${agent.role}）${id === 'scout' ? '站出正中間匯報中' : '討論中'} (${turnNumber}/${totalNow})`, pct);
           el.outputContent.textContent += `\n\n━━━ ${agent.emoji} ${agent.name}（${agent.role}）━━━\n`;
           el.outputContent.scrollTop = el.outputContent.scrollHeight;
 
+          const turnController = new AbortController();
+          state.turnAbortController = turnController;
+          const onGlobalAbort = () => turnController.abort();
+          state.abortController.signal.addEventListener('abort', onGlobalAbort, { once: true });
           startSpeaking(id);
-          let result;
+          let result = '';
+          let removedDuringTurn = false;
           try {
-            result = await streamAgent(agent, task, teamTranscript, state.abortController.signal);
+            result = await streamAgent(agent, task, teamTranscript, turnController.signal);
+          } catch (err) {
+            if (err?.name === 'AbortError' && !state.abortController.signal.aborted && !state.meetingParticipants.includes(id)) {
+              removedDuringTurn = true;
+            } else {
+              throw err;
+            }
           } finally {
+            state.abortController.signal.removeEventListener('abort', onGlobalAbort);
+            if (state.turnAbortController === turnController) state.turnAbortController = null;
             endSpeaking(id);
           }
+          if (removedDuringTurn) {
+            el.outputContent.textContent += `\n⏹ ${agent.name} 已被中途踢出，已即時離場。\n`;
+            el.outputContent.scrollTop = el.outputContent.scrollHeight;
+            continue;
+          }
+          completedTurns += 1;
           if (id === 'scout') {
             state.lastLeaderReport = result;
           } else {
@@ -2575,13 +2654,13 @@
           } else if (entities[id]) {
             entities[id].mode = 'walkingToIdle';
           }
-          el.runProgressBar.style.width = `${Math.round(((i + 1) / state.activeQueue.length) * 100)}%`;
+          el.runProgressBar.style.width = `${Math.round((completedTurns / (completedTurns + state.activeQueue.length)) * 100)}%`;
         }
 
         if (!state.abortController.signal.aborted) {
           stopTimer();
-          setStreamingUI(false, `已完成全部 ${state.activeQueue.length} 位專才討論與 Leader 匯報`, 100);
-          showToast('討論與 Leader 匯報已完成！可按「🔊 語音匯報」朗讀');
+          setStreamingUI(false, `已完成全部 ${completedTurns} 位專才討論`, 100);
+          showToast(state.lastLeaderReport ? '討論與 Leader 匯報已完成！可按「🔊 語音匯報」朗讀' : '會議討論已完成！');
         }
       } catch (err) {
         stopTimer();
@@ -2599,6 +2678,7 @@
         }
       } finally {
         state.activeQueue = [];
+        state.turnAbortController = null;
         finishMeetingStage();
       }
     }
@@ -3158,6 +3238,7 @@
       if (!formation) return;
       state.formation = name;
       const lookAt = name === 'semi' ? { x: 1.2, z: 2.2 } : { x: 1.2, z: 14 };
+      const selected = new Set(state.selectedAgentIds);
       Object.entries(formation).forEach(([id, point]) => {
         const ent = entities[id];
         if (!ent) return;
@@ -3166,7 +3247,7 @@
           z: point.z,
           rotY: computeFacingYaw(point.x, point.z, lookAt.x, lookAt.z)
         };
-        ent.mode = 'forming';
+        ent.mode = selected.has(id) ? 'forming' : 'walkingToAway';
       });
       setDeskAreaVisible(false);
       updateFormationButtons();
@@ -3311,6 +3392,8 @@
       clearSpeakingSimulation();
       state.activeSpeakerId = null;
       state.meetingParticipants = [];
+      state.simulationActive = false;
+      state.simulationMode = '';
       cinematicShot = null;
       if (controls) controls.enabled = true;
       AGENT_ORDER.forEach(id => {
@@ -3329,13 +3412,18 @@
       }
       clearSpeakingSimulation();
       state.activeSpeakerId = null;
+      state.simulationActive = true;
+      state.simulationMode = 'three';
+      const speakers = ['atlas', 'nova', 'scout'];
+      state.selectedAgentIds = [...speakers];
+      updateSelectionUI();
       applyFormation('semi', { adjustCamera: true });
       setMeetingView('eye');
-      const speakers = ['atlas', 'nova', 'scout'];
       prepareMeetingParticipants(speakers);
       const slot = SPEAK_DURATION + 220;
       speakers.forEach((id, index) => {
         simulationTimers.push(setTimeout(() => {
+          if (!state.meetingParticipants.includes(id)) return;
           startSpeaking(id);
           showToast(`${AGENTS[id].emoji} ${AGENTS[id].name} 發言中`);
         }, index * slot));
@@ -3343,6 +3431,8 @@
       });
       simulationTimers.push(setTimeout(() => {
         state.activeSpeakerId = null;
+        state.simulationActive = false;
+        state.simulationMode = '';
         finishMeetingStage();
         showToast('模擬 3 人發言完成');
       }, speakers.length * slot + 100));
@@ -3356,6 +3446,10 @@
       if (!AGENTS[agentId]) return;
       clearSpeakingSimulation();
       state.activeSpeakerId = null;
+      state.simulationActive = true;
+      state.simulationMode = 'single';
+      state.selectedAgentIds = [agentId];
+      updateSelectionUI();
       applyFormation(state.formation || 'semi', { adjustCamera: true });
       setMeetingView('eye');
       prepareMeetingParticipants([agentId]);
@@ -3363,6 +3457,8 @@
       showToast(`${AGENTS[agentId].emoji} ${AGENTS[agentId].name} 單人發言中`);
       simulationTimers.push(setTimeout(() => {
         endSpeaking(agentId);
+        state.simulationActive = false;
+        state.simulationMode = '';
         finishMeetingStage();
         showToast('單人發言完成');
       }, SPEAK_DURATION + 40));
