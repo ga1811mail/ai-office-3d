@@ -173,7 +173,7 @@
       </button>
       <span id="version-badge"
         class="glass-panel inline-flex items-center rounded-full px-2.5 py-1.5 text-[11px] sm:text-xs font-bold font-mono text-cyan-200 border border-cyan-400/30">
-        v3.5
+        v3.6
       </span>
       <button id="reload-version-btn" type="button"
         title="強制重新載入最新版本，並保留 API Key 與討論議題"
@@ -536,7 +536,7 @@
           <p id="dashboard-subtitle" class="mt-0.5 text-[11px] sm:text-xs text-slate-400">暫時完成的項目會保存在此瀏覽器，可隨時取回繼續。</p>
         </div>
         <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
-          <span id="dashboard-version" class="rounded-full bg-cyan-500/15 border border-cyan-400/30 px-2.5 py-1.5 text-[11px] font-mono font-bold text-cyan-200">v3.5</span>
+          <span id="dashboard-version" class="rounded-full bg-cyan-500/15 border border-cyan-400/30 px-2.5 py-1.5 text-[11px] font-mono font-bold text-cyan-200">v3.6</span>
           <button id="new-project-btn" type="button"
             class="min-h-10 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] px-3 py-2 text-xs font-bold text-slate-950 cursor-pointer whitespace-nowrap transition">
             ＋ 開新項目
@@ -660,17 +660,17 @@
   </div>
 
   <script>
-    const APP_VERSION = 'v3.5';
+    const APP_VERSION = 'v3.6';
     const PROJECT_DASHBOARD = {
-      elapsed: '2 小時 18 分',
-      totalTokens: 281336568,
-      inputTokens: 280723690,
-      outputTokens: 612878,
-      reasoningTokens: 271595,
-      estimatedCostUsd: 1.43228094,
-      estimatedCostHkd: 11.171791332,
+      elapsed: '2 小時 24 分',
+      totalTokens: 310955534,
+      inputTokens: 310288554,
+      outputTokens: 666980,
+      reasoningTokens: 298051,
+      estimatedCostUsd: 1.559617788,
+      estimatedCostHkd: 12.1650187464,
       model: 'DeepSeek-V4.1-Flash-1214',
-      completedAt: '2026-12-30 17:45 HKT'
+      completedAt: '2026-12-30 18:09 HKT'
     };
 
     // =========================================================
@@ -2614,7 +2614,7 @@
     const clickableMeshes = [];
     let cameraTransition = null;
     let cinematicShot = null;
-    const SPEAK_DURATION = 11000;
+    const SPEAK_DURATION = 9000;
     const simulationTimers = [];
     const socialTargetVector = new THREE.Vector3();
 
@@ -2659,6 +2659,17 @@
         scout: { x: 2.0, z: 1.5 },
         deck: { x: 3.6, z: 1.5 }
       }
+    };
+
+    const AWAY_SPOTS = {
+      atlas: { x: -7.2, z: -2.8 },
+      nova: { x: -7.2, z: -0.2 },
+      gear: { x: -7.2, z: 2.6 },
+      scout: { x: -3.6, z: 5.2 },
+      forge: { x: 8.4, z: -3.0 },
+      milo: { x: 8.4, z: -0.4 },
+      cleo: { x: 8.6, z: 2.2 },
+      deck: { x: 5.6, z: 5.0 }
     };
 
     const MEETING_VIEWS = {
@@ -2838,6 +2849,21 @@
       addPart(parent, new THREE.ConeGeometry(0.085, 0.28, 4), material, [0, y - 0.04, z], [1, 1, 0.4], [0, 0, Math.PI]);
     }
 
+    function addTalkingMouth(headGroup, yPos, zPos) {
+      const mouth = new THREE.Mesh(
+        new THREE.SphereGeometry(0.12, 16, 12),
+        new THREE.MeshBasicMaterial({ color: 0xe11d48, depthTest: false, depthWrite: false })
+      );
+      mouth.position.set(0, yPos, zPos);
+      mouth.scale.set(1, 0.25, 0.38);
+      mouth.renderOrder = 10;
+      mouth.castShadow = false;
+      mouth.receiveShadow = false;
+      mouth.visible = false;
+      headGroup.add(mouth);
+      return mouth;
+    }
+
     function buildAnimalAgent(agent) {
       const root = new THREE.Group();
       root.position.set(agent.idlePos.x, 0, agent.idlePos.z);
@@ -2979,18 +3005,17 @@
       }
 
       const mouthPositions = {
-        fox: [0, 0.88, -0.64],
-        owl: [0, 0.85, -0.64],
-        cat: [0, 0.88, -0.62],
-        beaver: [0, 0.80, -0.63],
-        bear: [0, 0.84, -0.66],
-        penguin: [0, 0.90, -0.56],
-        shiba: [0, 0.88, -0.63],
-        peacock: [0, 0.97, -0.52]
+        fox: [0.88, -0.67],
+        owl: [0.84, -0.70],
+        cat: [0.88, -0.65],
+        beaver: [0.79, -0.67],
+        bear: [0.83, -0.71],
+        penguin: [0.86, -0.66],
+        shiba: [0.88, -0.66],
+        peacock: [0.96, -0.60]
       };
-      const mouthMesh = addSphere(torsoGroup, darkMat, mouthPositions[agent.animal] || [0, 0.87, -0.62], [0.11, 0.035, 0.04], 14);
-      mouthMesh.visible = false;
-      mouthMesh.userData.baseScale = mouthMesh.scale.clone();
+      const mouthPos = mouthPositions[agent.animal] || [0.87, -0.65];
+      const mouthMesh = addTalkingMouth(torsoGroup, mouthPos[0], mouthPos[1]);
 
       const nameBadge = createNameBadge(`${agent.emoji} ${agent.name}`, agent.colorCss);
       const badgeWorldY = agent.animal === 'peacock' ? 2.58 : 2.26;
@@ -3111,7 +3136,7 @@
         if (active.has(id)) {
           if (state.formation && ent.formationTarget) ent.mode = 'forming';
         } else {
-          ent.mode = 'walkingToIdle';
+          ent.mode = 'walkingToAway';
         }
       });
     }
@@ -3169,6 +3194,30 @@
       if (controls) controls.enabled = false;
     }
 
+    function isSpeakerViewOccluded(targetCam, speakerId) {
+      const speaker = entities[speakerId]?.robot?.root;
+      if (!speaker) return false;
+      const ax = targetCam.x;
+      const az = targetCam.z;
+      const dx = speaker.position.x - ax;
+      const dz = speaker.position.z - az;
+      const lenSq = dx * dx + dz * dz;
+      if (lenSq < 0.0001) return false;
+      for (const id of AGENT_ORDER) {
+        if (id === speakerId) continue;
+        const ent = entities[id];
+        if (!ent) continue;
+        const px = ent.robot.root.position.x;
+        const pz = ent.robot.root.position.z;
+        const t = ((px - ax) * dx + (pz - az) * dz) / lenSq;
+        if (t <= 0.06 || t >= 0.94) continue;
+        const closestX = ax + dx * t;
+        const closestZ = az + dz * t;
+        if (Math.hypot(px - closestX, pz - closestZ) < 0.82) return true;
+      }
+      return false;
+    }
+
     function updateCinematicShot(now) {
       if (!cinematicShot || !camera) return;
       const speakDuration = cinematicShot.speakDuration || SPEAK_DURATION;
@@ -3181,29 +3230,26 @@
 
       let dist;
       let camY;
-      let focusY;
-      let focusLerp;
+      let orbitOffset;
       if (p < 0.25) {
-        // 階段 1：短暫正面大頭對嘴特寫。
+        // 階段 1：快速拉近至正面大頭對嘴特寫。
         const t = smooth(p / 0.25);
-        dist = THREE.MathUtils.lerp(4.2, 2.65, t);
-        camY = THREE.MathUtils.lerp(1.9, 1.48, t);
-        focusY = THREE.MathUtils.lerp(1.15, 1.38, t);
-        focusLerp = 0.0;
+        dist = THREE.MathUtils.lerp(4.0, 2.7, t);
+        camY = THREE.MathUtils.lerp(1.85, 1.48, t);
+        orbitOffset = 0;
       } else if (p < 0.65) {
-        // 階段 2：拉遠睇講者與周圍開會人員反應。
-        const t = smooth((p - 0.25) / 0.4);
-        dist = THREE.MathUtils.lerp(2.65, 6.2, t);
-        camY = THREE.MathUtils.lerp(1.48, 3.1, t);
-        focusY = THREE.MathUtils.lerp(1.38, 1.05, t);
-        focusLerp = THREE.MathUtils.lerp(0.0, 0.32, t);
+        // 階段 2：輕微拉遠，溫柔小幅度環繞睇隊友反應。
+        const k = (p - 0.25) / 0.4;
+        const t = smooth(k);
+        dist = THREE.MathUtils.lerp(2.7, 6.2, t);
+        camY = THREE.MathUtils.lerp(1.48, 2.75, t);
+        orbitOffset = Math.sin(k * Math.PI) * 0.52;
       } else {
-        // 階段 3：收斂返講者全身正前方，穩定停留。
+        // 階段 3：穩定收斂返講者全身正前方。
         const t = smooth((p - 0.65) / 0.35);
         dist = THREE.MathUtils.lerp(6.2, 4.3, t);
-        camY = THREE.MathUtils.lerp(3.1, 1.65, t);
-        focusY = THREE.MathUtils.lerp(1.05, 1.02, t);
-        focusLerp = THREE.MathUtils.lerp(0.32, 0.0, t);
+        camY = THREE.MathUtils.lerp(2.75, 1.68, t);
+        orbitOffset = 0;
       }
 
       const m = entities[cinematicShot.speakerId]?.robot?.root;
@@ -3213,20 +3259,22 @@
         return;
       }
       const baseRot = cinematicShot.baseRot;
-      const speakerFocus = new THREE.Vector3(m.position.x, m.position.y + focusY, m.position.z);
-      const groupFocus = new THREE.Vector3(m.position.x * 0.35, 1.0, m.position.z * 0.35);
-      const targetPt = speakerFocus.clone().lerp(groupFocus, focusLerp);
+      const speakerFocus = new THREE.Vector3(m.position.x, m.position.y + 1.25, m.position.z);
+      const orbitRot = baseRot + orbitOffset;
       const targetCam = new THREE.Vector3(
-        m.position.x + Math.sin(baseRot) * dist,
+        m.position.x + Math.sin(orbitRot) * dist,
         camY,
-        m.position.z + Math.cos(baseRot) * dist
+        m.position.z + Math.cos(orbitRot) * dist
       );
+      if (isSpeakerViewOccluded(targetCam, cinematicShot.speakerId)) {
+        targetCam.y += 1.65;
+      }
       if (controls) {
-        controls.target.lerp(targetPt, 0.09);
-        camera.position.lerp(targetCam, 0.085);
+        controls.target.lerp(speakerFocus, 0.05);
+        camera.position.lerp(targetCam, 0.06);
       } else {
-        camera.position.lerp(targetCam, 0.085);
-        camera.lookAt(targetPt);
+        camera.position.lerp(targetCam, 0.06);
+        camera.lookAt(speakerFocus);
       }
       if (p >= 1) {
         cinematicShot = null;
@@ -3236,6 +3284,9 @@
 
     function startSpeaking(agentId, { duration = SPEAK_DURATION } = {}) {
       if (!entities[agentId]) return;
+      if (state.meetingParticipants.length === 0) {
+        prepareMeetingParticipants([agentId]);
+      }
       state.activeSpeakerId = agentId;
       startCinematicShot(agentId, duration);
     }
@@ -3278,13 +3329,13 @@
       setMeetingView('eye');
       const speakers = ['atlas', 'nova', 'scout'];
       prepareMeetingParticipants(speakers);
-      const slot = 3200;
+      const slot = SPEAK_DURATION + 220;
       speakers.forEach((id, index) => {
         simulationTimers.push(setTimeout(() => {
-          startSpeaking(id, { duration: 3000 });
+          startSpeaking(id);
           showToast(`${AGENTS[id].emoji} ${AGENTS[id].name} 發言中`);
         }, index * slot));
-        simulationTimers.push(setTimeout(() => endSpeaking(id), index * slot + 2980));
+        simulationTimers.push(setTimeout(() => endSpeaking(id), index * slot + SPEAK_DURATION - 20));
       });
       simulationTimers.push(setTimeout(() => {
         state.activeSpeakerId = null;
@@ -3293,12 +3344,56 @@
       }, speakers.length * slot + 100));
     }
 
+    function simulateSingleSpeaker(agentId) {
+      if (state.isRunning) {
+        showToast('討論進行中，請先等完成或按停止');
+        return;
+      }
+      if (!AGENTS[agentId]) return;
+      clearSpeakingSimulation();
+      state.activeSpeakerId = null;
+      applyFormation(state.formation || 'semi', { adjustCamera: true });
+      setMeetingView('eye');
+      prepareMeetingParticipants([agentId]);
+      startSpeaking(agentId);
+      showToast(`${AGENTS[agentId].emoji} ${AGENTS[agentId].name} 單人發言中`);
+      simulationTimers.push(setTimeout(() => {
+        endSpeaking(agentId);
+        finishMeetingStage();
+        showToast('單人發言完成');
+      }, SPEAK_DURATION + 40));
+    }
+
     function updateSocialDynamics(id, ent, elapsed, dt, idx) {
       const robot = ent.robot;
       const root = robot.root;
       const isSpeaker = state.activeSpeakerId === id;
       const speakerEnt = state.activeSpeakerId ? entities[state.activeSpeakerId] : null;
       let gazeSide = 0;
+      const inMeeting = state.meetingParticipants.length === 0 || state.meetingParticipants.includes(id);
+
+      if (!inMeeting) {
+        root.rotation.x = THREE.MathUtils.lerp(root.rotation.x, 0, dt * 5);
+        robot.torsoGroup.rotation.y = THREE.MathUtils.lerp(robot.torsoGroup.rotation.y, 0, dt * 5);
+        if (robot.mouthMesh) robot.mouthMesh.visible = false;
+        robot.leftArmPivot.rotation.x = THREE.MathUtils.lerp(robot.leftArmPivot.rotation.x, 0, dt * 6);
+        robot.rightArmPivot.rotation.x = THREE.MathUtils.lerp(robot.rightArmPivot.rotation.x, 0, dt * 6);
+        robot.leftArmPivot.rotation.z = THREE.MathUtils.lerp(robot.leftArmPivot.rotation.z, 0, dt * 6);
+        robot.rightArmPivot.rotation.z = THREE.MathUtils.lerp(robot.rightArmPivot.rotation.z, 0, dt * 6);
+        if (robot.armMeshes) {
+          robot.armMeshes[0].rotation.x = THREE.MathUtils.lerp(robot.armMeshes[0].rotation.x, 0, dt * 6);
+          robot.armMeshes[1].rotation.x = THREE.MathUtils.lerp(robot.armMeshes[1].rotation.x, 0, dt * 6);
+        }
+        if (robot.eyePupils) {
+          robot.eyePupils.forEach(pupil => {
+            const base = pupil.userData.gazeBase;
+            if (!base) return;
+            pupil.position.x = THREE.MathUtils.lerp(pupil.position.x, base.x, dt * 7);
+            pupil.position.y = THREE.MathUtils.lerp(pupil.position.y, base.y, dt * 7);
+          });
+        }
+        return;
+      }
 
       if (isSpeaker) {
         let desiredYaw;
@@ -3336,9 +3431,7 @@
         );
         if (robot.mouthMesh) {
           robot.mouthMesh.visible = true;
-          const base = robot.mouthMesh.userData.baseScale;
-          const opening = 0.45 + Math.abs(Math.sin(elapsed * 14)) * 1.45;
-          robot.mouthMesh.scale.set(base.x, base.y * opening, base.z);
+          robot.mouthMesh.scale.y = 0.25 + Math.abs(Math.sin(elapsed * 14)) * 0.9;
         }
         const talkWave = Math.sin(elapsed * 10.5 + idx);
         robot.leftArmPivot.rotation.x = THREE.MathUtils.lerp(robot.leftArmPivot.rotation.x, -0.68 + talkWave * 0.48, dt * 8);
@@ -3463,7 +3556,7 @@
         renderer.setSize(window.innerWidth, window.innerHeight);
       });
 
-      renderer.domElement.addEventListener('click', (event) => {
+      const pickVisibleAgentId = (event) => {
         mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
         mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
         raycaster.setFromCamera(mouse, camera);
@@ -3477,9 +3570,16 @@
           }
           return true;
         });
-        if (visibleHit) {
-          toggleAgent(visibleHit.object.userData.agentId);
-        }
+        return visibleHit ? visibleHit.object.userData.agentId : null;
+      };
+
+      renderer.domElement.addEventListener('click', (event) => {
+        const agentId = pickVisibleAgentId(event);
+        if (agentId) toggleAgent(agentId);
+      });
+      renderer.domElement.addEventListener('dblclick', (event) => {
+        const agentId = pickVisibleAgentId(event);
+        if (agentId) simulateSingleSpeaker(agentId);
       });
 
       updateSelectionUI();
@@ -3605,6 +3705,30 @@
           }
           desk.screenMat.emissiveIntensity = THREE.MathUtils.lerp(desk.screenMat.emissiveIntensity, 0.55, dt * 4);
           desk.screenLight.intensity = THREE.MathUtils.lerp(desk.screenLight.intensity, 0.5, dt * 4);
+        } else if (ent.mode === 'walkingToAway' || ent.mode === 'awayWaiting') {
+          const spot = AWAY_SPOTS[id] || agent.idlePos;
+          const dx = spot.x - robot.root.position.x;
+          const dz = spot.z - robot.root.position.z;
+          const dist = Math.hypot(dx, dz);
+          if (ent.mode === 'walkingToAway' && dist > 0.045) {
+            const alpha = 1 - Math.exp(-dt * 3.1);
+            robot.root.position.x = THREE.MathUtils.lerp(robot.root.position.x, spot.x, alpha);
+            robot.root.position.z = THREE.MathUtils.lerp(robot.root.position.z, spot.z, alpha);
+            const swing = Math.sin(elapsed * 9.5 + idx) * 0.42;
+            robot.leftLeg.rotation.x = THREE.MathUtils.lerp(robot.leftLeg.rotation.x, swing, dt * 10);
+            robot.rightLeg.rotation.x = THREE.MathUtils.lerp(robot.rightLeg.rotation.x, -swing, dt * 10);
+            robot.torsoGroup.position.y = 0.5 + Math.abs(Math.sin(elapsed * 9.5 + idx)) * 0.025;
+          } else {
+            robot.root.position.x = THREE.MathUtils.lerp(robot.root.position.x, spot.x, dt * 8);
+            robot.root.position.z = THREE.MathUtils.lerp(robot.root.position.z, spot.z, dt * 8);
+            robot.leftLeg.rotation.x = THREE.MathUtils.lerp(robot.leftLeg.rotation.x, 0, dt * 8);
+            robot.rightLeg.rotation.x = THREE.MathUtils.lerp(robot.rightLeg.rotation.x, 0, dt * 8);
+            robot.torsoGroup.position.y = 0.5 + Math.sin(elapsed * 2.2 + idx) * 0.02;
+            ent.mode = 'awayWaiting';
+          }
+          robot.root.rotation.y = lerpAngle(robot.root.rotation.y, Math.PI, dt * 4.5);
+          desk.screenMat.emissiveIntensity = THREE.MathUtils.lerp(desk.screenMat.emissiveIntensity, 0.35, dt * 4);
+          desk.screenLight.intensity = THREE.MathUtils.lerp(desk.screenLight.intensity, 0.25, dt * 4);
         }
 
         updateSocialDynamics(id, ent, elapsed, dt, idx);
